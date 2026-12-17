@@ -12,3 +12,24 @@
 .guild-card h3{margin:0 0 8px;font-size:30px}.card-bottom{font-size:12px;letter-spacing:.08em}.view-guild{font-size:11px;font-weight:700;letter-spacing:.1em}.view-guild span{font-size:16px;margin-left:10px}
 .guild-roster-heading .panel-kicker{font-size:10px;letter-spacing:.12em}.guild-roster-heading h3{font-size:25px;margin-top:8px}.guild-data-message{font-size:14px;color:#c0ccdc;margin:10px 0 0}.roster-guild-button{font-size:12px;padding:12px 15px}.roster-guild-select{gap:4px;padding:4px}.roster-tools{font-size:13px;padding:22px 0 16px}.guild-roster-panel .search{min-width:190px;padding:7px 8px}.guild-roster-panel .search span{font-size:23px;color:#b8c8dd}.guild-roster-panel .search input{width:145px;font-size:12px}.guild-table-header{height:48px}.sort-button{font-size:13px;font-weight:600}.sort-arrow{font-size:16px;font-weight:700;color:#8dc5ff;margin-left:7px}
 .guild-roster-panel .member-row{height:66px}.guild-player-name{font-size:14px}.guild-rank-badge{font-size:11px;padding:7px 10px}.guild-roster-panel .avatar.skin-avatar{width:42px;height:42px;flex-basis:42px}.guild-table-header,.guild-roster-panel .member-row{grid-template-columns:42px minmax(140px,1fr) minmax(120px,190px)}.sort-button.name-column{padding-left:53px}
+.leader-loading{padding:20px 2px;color:#aab8ca;font-size:11px;line-height:1.6}.leaderboard-panel .leader-list{min-height:300px}
+.guild-section{padding-top:34px}
+.leaderboard-panel .leader-tabs{margin-top:18px}
+.leaderboard-search{align-self:flex-end;min-width:190px;margin:12px 0 6px;padding:7px 8px}
+.leaderboard-search span{font-size:23px;color:#b8c8dd}
+.leaderboard-search input{width:150px;font-size:12px}
+.leader-sort-header,.leaderboard-panel .leader-row{display:grid;grid-template-columns:26px 36px minmax(0,1fr) max-content;align-items:center;gap:11px}
+.leader-sort-header{height:46px;border-top:1px solid #262934;border-bottom:1px solid #262934}
+.leader-sort-button{height:100%;padding:0;border:0;background:transparent;color:#929fb2;text-align:left;font:600 13px var(--sans);white-space:nowrap;cursor:pointer}
+.leader-sort-button:last-child{text-align:right}
+.leader-sort-button:hover,.leader-sort-button[aria-sort="ascending"],.leader-sort-button[aria-sort="descending"]{color:#eaf3ff}
+.leader-sort-button .sort-arrow{margin-left:5px;color:#8dc5ff;font-size:16px;font-weight:700}
+.leaderboard-panel .leader-list{min-height:300px}
+.leaderboard-panel .leader-row{height:68px;border-bottom:1px solid #20232c}
+.leaderboard-panel .leader-rank{width:auto;font-size:12px}
+.leaderboard-panel .leader-row .avatar{width:36px;height:36px;border-radius:8px}
+.leaderboard-panel .leader-row .member-name{font-size:14px;color:#f1f5fb}
+.leaderboard-panel .leader-value{font-size:13px}
+.leaderboard-panel .leader-value small{font-size:10px}
+.leaderboard-panel .leader-loading{font-size:13px}
+@media(max-width:600px){.guild-section{padding-top:28px}.leader-sort-header,.leaderboard-panel .leader-row{grid-template-columns:23px 30px minmax(0,1fr) max-content;gap:8px}.leaderboard-panel .leader-row .avatar{width:30px;height:30px}.leaderboard-panel .leader-row .member-name{font-size:12px}.leaderboard-panel .leader-value{font-size:11px}.leader-sort-button{font-size:11px}.leaderboard-search{min-width:175px}}

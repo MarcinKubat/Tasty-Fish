@@ -26,6 +26,7 @@ let currentGuild = 'fish';
 let board = 'level';
 let expanded = false;
 let rosterSort = { key: 'rank', direction: -1 };
+let leaderboardSort = { key: 'score', direction: -1 };
 const liveGuildData = {};
 const liveLeaderboards = {};
 const leaderboardRequests = new Set();
@@ -76,19 +77,28 @@ function renderGuildPageMembers(){
 }
 function renderBoard(){
   const data=liveLeaderboards[currentGuild]?.[board];
+  const query=$('#leaderboard-search').value.trim().toLocaleLowerCase();
+  $('#leader-score-label').textContent=board==='level'?'SkyBlock Level':'Networth';
+  document.querySelectorAll('.leader-sort-button').forEach(button=>{
+    const selected=button.dataset.leaderSort===leaderboardSort.key;
+    button.setAttribute('aria-sort',selected?(leaderboardSort.direction===1?'ascending':'descending'):'none');
+    button.querySelector('.sort-arrow').textContent=selected?(leaderboardSort.direction===1?'↑':'↓'):'↕';
+  });
   if(!data){
-    $('#leaderboard-data-label').textContent='LIVE API';
     $('#leader-list').innerHTML='<div class="leader-loading">Open Leaderboards or choose a metric to load current rankings.</div>';
     $('#leader-note').innerHTML='<span>↗</span> Profiles are fetched once and cached before the leaderboard is shown.';
     return;
   }
-  $('#leaderboard-data-label').textContent='LIVE DATA';
-  $('#leader-list').innerHTML=data.rows.map((row,i)=>{
+  const rows=data.rows.filter(row=>String(row.name).toLocaleLowerCase().includes(query)).slice().sort((a,b)=>{
+    if(leaderboardSort.key==='name') return String(a.name).localeCompare(String(b.name),undefined,{sensitivity:'base',numeric:true})*leaderboardSort.direction;
+    return (Number(a.score)-Number(b.score))*leaderboardSort.direction;
+  });
+  $('#leader-list').innerHTML=rows.map((row,i)=>{
     const name=escapeHtml(row.name);
     const value=board==='level'?`${Math.floor(row.score)} LVL`:`${new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:2}).format(row.score)} coins`;
     const avatar=memberAvatar([row.name,'member','member','',row.uuid]);
     return `<div class="leader-row"><span class="leader-rank">${String(i+1).padStart(2,'0')}</span>${avatar}<span class="member-name">${name}</span><span class="leader-value">${value}<small>${board==='level'?'SkyBlock level':'networth estimate'}</small></span></div>`;
-  }).join('')||'<div class="leader-loading">No members have the required profile data available.</div>';
+  }).join('')||(query?'<div class="leader-loading">No players match your search.</div>':'<div class="leader-loading">No members have the required profile data available.</div>');
   const unavailable=data.unavailable?` ${data.unavailable} member profiles were unavailable.`:'';
   const note=board==='networth'?'Estimated from each selected profile’s visible data and current market prices.':'Calculated from SkyBlock XP; 100 XP equals one level.';
   $('#leader-note').innerHTML=`<span>↗</span> ${note}${unavailable}`;
@@ -103,7 +113,6 @@ async function loadLeaderboard(g,metric){
   leaderboardRequests.add(requestKey);
   const isCurrent=()=>g===currentGuild&&metric===board;
   if(isCurrent()){
-    $('#leaderboard-data-label').textContent='LOADING';
     $('#leader-note').innerHTML='<span>↗</span> Loading guild member SkyBlock profiles…';
   }
   try{
@@ -126,7 +135,6 @@ async function loadLeaderboard(g,metric){
     throw new Error('This leaderboard is taking longer than expected. Try again in a minute.');
   }catch(error){
     if(isCurrent()){
-      $('#leaderboard-data-label').textContent='UNAVAILABLE';
       $('#leader-list').innerHTML='<div class="leader-loading">Live rankings could not be loaded.</div>';
       $('#leader-note').innerHTML=`<span>!</span> ${escapeHtml(error.message)}`;
     }
@@ -154,9 +162,15 @@ function setGuild(g){currentGuild=g;expanded=false;document.querySelectorAll('.s
 document.querySelectorAll('.switch').forEach(b=>b.addEventListener('click',()=>{setGuild(b.dataset.guild);loadLeaderboard(b.dataset.guild,board)}));
 document.querySelectorAll('.roster-guild-button').forEach(b=>b.addEventListener('click',()=>setGuild(b.dataset.selectGuild)));
 document.querySelectorAll('.guild-card').forEach(c=>c.addEventListener('click',()=>setGuild(c.dataset.guild)));
-document.querySelectorAll('.leader-tab').forEach(b=>b.addEventListener('click',()=>{board=b.dataset.board;document.querySelectorAll('.leader-tab').forEach(t=>t.classList.toggle('active',t===b));renderBoard();loadLeaderboard(currentGuild,board)}));
+document.querySelectorAll('.leader-tab').forEach(b=>b.addEventListener('click',()=>{board=b.dataset.board;leaderboardSort={key:'score',direction:-1};document.querySelectorAll('.leader-tab').forEach(t=>t.classList.toggle('active',t===b));renderBoard();loadLeaderboard(currentGuild,board)}));
 $('#member-search').addEventListener('input',renderMembers);
 $('#guild-member-search').addEventListener('input',renderGuildPageMembers);
+$('#leaderboard-search').addEventListener('input',renderBoard);
+document.querySelectorAll('.leader-sort-button').forEach(button=>button.addEventListener('click',()=>{
+  if(leaderboardSort.key===button.dataset.leaderSort) leaderboardSort.direction*=-1;
+  else {leaderboardSort.key=button.dataset.leaderSort;leaderboardSort.direction=1;}
+  renderBoard();
+}));
 document.querySelectorAll('.sort-button').forEach(button=>button.addEventListener('click',()=>{
   if(rosterSort.key===button.dataset.sort) rosterSort.direction*=-1;
   else {rosterSort.key=button.dataset.sort;rosterSort.direction=1;}
