@@ -55,7 +55,7 @@ function renderChat(){
 }
 function setGuild(g){currentGuild=g;expanded=false;document.querySelectorAll('.switch').forEach(b=>b.classList.toggle('active',b.dataset.guild===g));renderMembers();renderGuildPageMembers();renderBoard();renderChat()}
 document.querySelectorAll('.switch').forEach(b=>b.addEventListener('click',()=>setGuild(b.dataset.guild)));
-document.querySelectorAll('.guild-card').forEach(c=>c.addEventListener('click',()=>{setGuild(c.dataset.guild);document.querySelector('#guild-member-roster').scrollIntoView({behavior:'smooth',block:'start'})}));
+document.querySelectorAll('.guild-card').forEach(c=>c.addEventListener('click',()=>setGuild(c.dataset.guild)));
 document.querySelectorAll('.leader-tab').forEach(b=>b.addEventListener('click',()=>{board=b.dataset.board;document.querySelectorAll('.leader-tab').forEach(t=>t.classList.toggle('active',t===b));renderBoard()}));
 $('#member-search').addEventListener('input',renderMembers);
 $('#guild-member-search').addEventListener('input',renderGuildPageMembers);
