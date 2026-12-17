@@ -25,6 +25,7 @@ const guildData = {
 let currentGuild = 'fish';
 let board = 'skill';
 let expanded = false;
+let rosterSort = { key: 'name', direction: 1 };
 const liveGuildData = {};
 const $ = s => document.querySelector(s);
 const initials = name => name.slice(0,2).toUpperCase();
@@ -48,13 +49,21 @@ function renderGuildPageMembers(){
   const data=liveGuildData[currentGuild] || guildData[currentGuild];
   const input=$('#guild-member-search');
   const query=input.value.toLowerCase();
-  const members=data.members.filter(m=>m[0].toLowerCase().includes(query));
+  const members=data.members.filter(m=>m[0].toLowerCase().includes(query)).slice().sort((a,b)=>{
+    const index=rosterSort.key==='rank'?1:0;
+    return String(a[index]||'').localeCompare(String(b[index]||''),undefined,{sensitivity:'base',numeric:true})*rosterSort.direction;
+  });
   $('#guild-page-title').textContent=`${data.name} members`;
   document.querySelectorAll('.guild-card').forEach(card=>{const selectedData=liveGuildData[card.dataset.guild]||guildData[card.dataset.guild];card.querySelector('.member-num').textContent=selectedData.count});
   const live=Boolean(liveGuildData[currentGuild]);
   const count=$('#guild-online-count').parentElement;
   count.innerHTML=live?`<b id="guild-online-count">${data.count}</b> MEMBERS`:`<i class="online-dot"></i><b id="guild-online-count">${data.online}</b> online`;
   $('#guild-data-message').textContent=live?'Live guild roster from Hypixel.':'Preview names until the Hypixel key is connected.';
+  document.querySelectorAll('.sort-button').forEach(button=>{
+    const selected=button.dataset.sort===rosterSort.key;
+    button.setAttribute('aria-sort',selected?(rosterSort.direction===1?'ascending':'descending'):'none');
+    button.querySelector('.sort-arrow').textContent=selected?(rosterSort.direction===1?'↑':'↓'):'↕';
+  });
   $('#guild-member-list').innerHTML=members.map(m=>`<div class="member-row">${memberAvatar(m)}<div class="guild-player-name">${escapeHtml(m[0])}</div><span class="guild-rank-badge">${escapeHtml(m[1])}</span></div>`).join('')||'<div class="member-row">No members found.</div>';
 }
 function renderBoard(){
@@ -86,6 +95,11 @@ document.querySelectorAll('.guild-card').forEach(c=>c.addEventListener('click',(
 document.querySelectorAll('.leader-tab').forEach(b=>b.addEventListener('click',()=>{board=b.dataset.board;document.querySelectorAll('.leader-tab').forEach(t=>t.classList.toggle('active',t===b));renderBoard()}));
 $('#member-search').addEventListener('input',renderMembers);
 $('#guild-member-search').addEventListener('input',renderGuildPageMembers);
+document.querySelectorAll('.sort-button').forEach(button=>button.addEventListener('click',()=>{
+  if(rosterSort.key===button.dataset.sort) rosterSort.direction*=-1;
+  else {rosterSort.key=button.dataset.sort;rosterSort.direction=1;}
+  renderGuildPageMembers();
+}));
 $('#show-members').addEventListener('click',()=>{expanded=!expanded;renderMembers()});
 const pageSections={home:['.hero','.guild-section','.community-section','.chat-section','.join-strip'],guilds:['.guild-section'],leaderboards:['.community-section'],'guild-chat':['.chat-section']};
 function showPage(page){
