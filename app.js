@@ -60,10 +60,30 @@ function showPage(page){
   community.classList.toggle('leaderboard-only',page==='leaderboards');
   document.querySelector('.shell').classList.toggle('home-view',home);
   document.querySelectorAll('.topbar nav a').forEach(link=>link.classList.toggle('nav-active',link.hash==='#'+(page==='leaderboards'?'leaderboards':page==='guild-chat'?'guild-chat':'guilds')));
+  if(home) document.querySelectorAll('.topbar nav a').forEach(link=>link.classList.remove('nav-active'));
   window.scrollTo({top:0,behavior:'smooth'});
 }
 document.querySelectorAll('.topbar nav a').forEach(link=>link.addEventListener('click',event=>{event.preventDefault();const page=link.hash.slice(1);history.pushState({page},'',`#${page}`);showPage(page)}));
 document.querySelector('.brand').addEventListener('click',event=>{event.preventDefault();history.pushState({page:'home'},'','#home');showPage('home')});
 window.addEventListener('popstate',()=>showPage(location.hash.slice(1)||'home'));
+async function updateHypixelStatus(){
+  const badge=document.querySelector('#hypixel-status');
+  try{
+    const response=await fetch('https://status.hypixel.net/api/v2/summary.json',{cache:'no-store'});
+    if(!response.ok) throw new Error('Status request failed');
+    const data=await response.json();
+    const indicator=data.status?.indicator||'unknown';
+    const labels={none:'HYPIXEL OPERATIONAL',minor:'HYPIXEL DEGRADED',major:'HYPIXEL OUTAGE',critical:'HYPIXEL OUTAGE',maintenance:'HYPIXEL MAINTENANCE'};
+    badge.querySelector('span').textContent=labels[indicator]||'HYPIXEL STATUS UNKNOWN';
+    badge.classList.remove('status-good','status-warn','status-bad','status-unknown');
+    badge.classList.add(indicator==='none'?'status-good':['minor','maintenance'].includes(indicator)?'status-warn':['major','critical'].includes(indicator)?'status-bad':'status-unknown');
+    badge.title=data.status?.description||'Current status from Hypixel’s official status page';
+  }catch(error){
+    badge.querySelector('span').textContent='VIEW HYPIXEL STATUS';
+    badge.classList.remove('status-good','status-warn','status-bad');badge.classList.add('status-unknown');
+    badge.title='Could not load live status. Open Hypixel’s official status page.';
+  }
+}
+updateHypixelStatus();setInterval(updateHypixelStatus,60000);
 renderMembers();renderBoard();renderChat();
 showPage(location.hash.slice(1)||'home');
