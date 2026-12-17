@@ -90,7 +90,7 @@ async function loadGuildRoster(g){
     liveGuildData[g]={name:result.guild,count:result.memberCount,members:result.members.map(member=>[member.name,member.rank,'member','',member.uuid])};
     if(currentGuild===g){renderGuildPageMembers();}
   }catch(error){
-    if(currentGuild===g){$('#guild-data-message').textContent='Live roster unavailable. Check the Railway HYPIXEL_API_KEY secret and deployment.';}
+    if(currentGuild===g){$('#guild-data-message').textContent='Live roster unavailable. Check the Railway API key variable for this guild and the deployment.';}
   }
 }
 function setGuild(g){currentGuild=g;expanded=false;document.querySelectorAll('.switch').forEach(b=>b.classList.toggle('active',b.dataset.guild===g));document.querySelectorAll('.roster-guild-button').forEach(b=>b.classList.toggle('active',b.dataset.selectGuild===g));renderMembers();renderGuildPageMembers();renderBoard();renderChat();loadGuildRoster(g)}

@@ -75,9 +75,10 @@ async function getGuild(slug) {
   const cached = cache.get(slug);
   if (cached && Date.now() - cached.savedAt < cacheDurationMs) return cached.data;
 
-  const apiKey = process.env.HYPIXEL_API_KEY;
+  const keyVariable = slug === 'cod' ? 'HYPIXEL_API_KEY_COD' : 'HYPIXEL_API_KEY_FISH';
+  const apiKey = slug === 'cod' ? process.env.HYPIXEL_API_KEY_COD : (process.env.HYPIXEL_API_KEY_FISH || process.env.HYPIXEL_API_KEY);
   if (!apiKey) {
-    const error = new Error('Railway secret HYPIXEL_API_KEY is not set.');
+    const error = new Error(`Railway variable ${keyVariable} is not set.`);
     error.status = 503;
     throw error;
   }
