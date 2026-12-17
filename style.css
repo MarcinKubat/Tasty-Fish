@@ -33,3 +33,4 @@
 .leaderboard-panel .leader-value small{font-size:10px}
 .leaderboard-panel .leader-loading{font-size:13px}
 @media(max-width:600px){.guild-section{padding-top:28px}.leader-sort-header,.leaderboard-panel .leader-row{grid-template-columns:23px 30px minmax(0,1fr) max-content;gap:8px}.leaderboard-panel .leader-row .avatar{width:30px;height:30px}.leaderboard-panel .leader-row .member-name{font-size:12px}.leaderboard-panel .leader-value{font-size:11px}.leader-sort-button{font-size:11px}.leaderboard-search{min-width:175px}}
+.community-section.leaderboard-only{padding-top:34px}
