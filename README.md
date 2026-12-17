@@ -1,21 +1,27 @@
 # Tasty Guilds website
 
-A responsive, static first version of the Tasty Fish / Tasty Cod community website.
+A responsive website for the Tasty Fish / Tasty Cod community.
 
 ## Preview locally
 
-Open `index.html` in a browser. No build step is required.
+Run `npm start` with Node.js 20 or newer, then open the local address printed by the server. The server is required for the Hypixel roster API route.
 
 ## Included
 
 - Guild cards for Tasty Fish and Tasty Cod
-- Switchable sample member lists and rankings
+- Switchable member lists, sample data until configured, and rankings
 - Search and show-more controls for the roster
-- Sample read-only in-game chat panels
 - Responsive layout for phones and desktop
 
 ## Before launch
 
-The roster, ranking values, online counts, and chat messages are placeholder sample data in `app.js`; they are not live Hypixel or bot data. Replace these with a secure backend connection before presenting them as real. Keep Hypixel API keys and bot tokens on the server (for example, as Railway environment variables), never in browser JavaScript.
+The live roster backend reads separate server-side Railway variables for each guild: `HYPIXEL_API_KEY_FISH` and `HYPIXEL_API_KEY_COD`. It caches each guild response for five minutes. For backwards compatibility, Tasty Fish also accepts the existing `HYPIXEL_API_KEY` variable if `HYPIXEL_API_KEY_FISH` is not set. Never put a Hypixel key in `app.js` or any other browser code.
 
-For Railway, deploy this folder as a static website service, or use a small static web server. The custom domain can then be added to that service in Railway's Networking settings.
+Live roster rows show member ranks on the right and UUID-based Minecraft head images from MC-Heads, with Crafatar as an image fallback. If Hypixel omits a member name, the server checks Mojang's public profile endpoint and then Hypixel's player endpoint to resolve the UUID.
+
+## Live leaderboards
+
+The SkyBlock Level board uses each member's selected Hypixel SkyBlock profile. Networth is calculated with `skyhelper-networth` from the profile data Hypixel makes available and current market prices. If a member has disabled profile API sections, their value may be incomplete or unavailable. The first request loads one Hypixel profile per guild member, then profile data is cached for an hour and board results for 15 minutes. The key's rate limit is observed; a first load may pause or ask to retry if the key quota is reached.
+
+For Railway, deploy this folder as a Node.js service using `npm start`. Add `HYPIXEL_API_KEY_FISH` and `HYPIXEL_API_KEY_COD` in the service's Variables settings, each with its matching guild's key. The custom domain can remain attached to that service in Railway's Networking settings.
+

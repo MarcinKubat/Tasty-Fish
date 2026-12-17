@@ -8,8 +8,7 @@ const guildData = {
       skill: [['MossyToast','58.42','skill avg','aqua'],['KoiPond','56.18','skill avg',''],['CloudedPearl','54.97','skill avg','purple'],['SoupEnjoyer','52.31','skill avg','rose'],['NoodleKnight','49.88','skill avg','aqua']],
       slayer: [['KoiPond','142.8M','slayer XP',''],['MossyToast','131.2M','slayer XP','aqua'],['SoupEnjoyer','98.4M','slayer XP','rose'],['b0bafish','86.1M','slayer XP','purple'],['CloudedPearl','73.6M','slayer XP','aqua']],
       networth: [['MossyToast','18.6B','networth','aqua'],['CloudedPearl','14.2B','networth','purple'],['KoiPond','11.8B','networth',''],['NoodleKnight','9.1B','networth','aqua'],['SoupEnjoyer','7.7B','networth','rose']]
-    },
-    chat: [['21:04','MossyToast','Who’s down for a dungeon run?','gold'],['21:05','KoiPond','I’m in, just grabbing pots','teal'],['21:06','SoupEnjoyer','omw!','rose'],['21:08','b0bafish','party is up 🐟','gold']]
+    }
   },
   cod: {
     name: 'Tasty Cod', online: 11, count: 74,
@@ -18,8 +17,7 @@ const guildData = {
       skill: [['CrispyCod','57.91','skill avg','aqua'],['DeepFryer','55.08','skill avg',''],['LemonSlice','53.44','skill avg','rose'],['SaltedBait','51.29','skill avg','purple'],['ReefRunner','48.63','skill avg','aqua']],
       slayer: [['DeepFryer','126.3M','slayer XP',''],['CrispyCod','118.9M','slayer XP','aqua'],['SaltedBait','92.7M','slayer XP','purple'],['ReefRunner','76.5M','slayer XP','aqua'],['LemonSlice','70.1M','slayer XP','rose']],
       networth: [['CrispyCod','16.4B','networth','aqua'],['SaltedBait','12.6B','networth','purple'],['DeepFryer','10.9B','networth',''],['LemonSlice','8.4B','networth','rose'],['ReefRunner','7.2B','networth','aqua']]
-    },
-    chat: [['21:02','CrispyCod','Fishing event in 5?','gold'],['21:03','LemonSlice','I’ll bring the chum','rose'],['21:05','DeepFryer','cod crew assemble','teal'],['21:07','SaltedBait','🫡 ready','gold']]
+    }
   }
 };
 let currentGuild = 'fish';
@@ -213,11 +211,6 @@ async function loadCombinedLeaderboard(metric,force=true){
     if(isCurrent()) updateLeaderboardRefreshControls();
   }
 }
-function renderChat(){
-  const data=guildData[currentGuild];
-  $('#chat-guild-title').innerHTML=`${data.name} <span>Guild Chat</span>`;
-  $('#chat-messages').innerHTML=data.chat.map(m=>`<div class="chat-message"><span class="chat-time">${m[0]}</span><div><div class="chat-user ${m[3]}">${m[1]}</div><div class="chat-text">${m[2]}</div></div></div>`).join('');
-}
 async function loadGuildRoster(g){
   if(guildRosterRequests.has(g)) return;
   guildRosterRequests.add(g);
@@ -269,7 +262,7 @@ async function loadSavedApiData(){
     }
   }catch{/* keep local saved data if the cache endpoint is temporarily unavailable */}
 }
-function setGuild(g){currentGuild=g;expanded=false;document.querySelectorAll('.switch').forEach(b=>b.classList.toggle('active',b.dataset.guild===g));document.querySelectorAll('.roster-guild-button').forEach(b=>b.classList.toggle('active',b.dataset.selectGuild===g));renderMembers();renderGuildPageMembers();renderBoard();renderChat()}
+function setGuild(g){currentGuild=g;expanded=false;document.querySelectorAll('.switch').forEach(b=>b.classList.toggle('active',b.dataset.guild===g));document.querySelectorAll('.roster-guild-button').forEach(b=>b.classList.toggle('active',b.dataset.selectGuild===g));renderMembers();renderGuildPageMembers();renderBoard()}
 document.querySelectorAll('.switch').forEach(b=>b.addEventListener('click',()=>setGuild(b.dataset.guild)));
 document.querySelectorAll('.roster-guild-button').forEach(b=>b.addEventListener('click',()=>setGuild(b.dataset.selectGuild)));
 document.querySelectorAll('.guild-card').forEach(c=>c.addEventListener('click',()=>setGuild(c.dataset.guild)));
@@ -290,7 +283,7 @@ document.querySelectorAll('.sort-button').forEach(button=>button.addEventListene
   renderGuildPageMembers();
 }));
 $('#show-members').addEventListener('click',()=>{expanded=!expanded;renderMembers()});
-const pageSections={home:['.hero','.guild-section','.community-section','.chat-section','.join-strip'],guilds:['.guild-section'],leaderboards:['.community-section'],'guild-chat':['.chat-section']};
+const pageSections={home:['.hero','.guild-section','.community-section','.join-strip'],guilds:['.guild-section'],leaderboards:['.community-section']};
 function showPage(page){
   if(!pageSections[page]) page='home';
   currentPage=page;
@@ -300,7 +293,7 @@ function showPage(page){
   community.classList.toggle('guild-roster-only',page==='guilds');
   community.classList.toggle('leaderboard-only',page==='leaderboards');
   document.querySelector('.shell').classList.toggle('home-view',home);
-  document.querySelectorAll('.topbar nav a').forEach(link=>link.classList.toggle('nav-active',link.hash==='#'+(page==='leaderboards'?'leaderboards':page==='guild-chat'?'guild-chat':'guilds')));
+  document.querySelectorAll('.topbar nav a').forEach(link=>link.classList.toggle('nav-active',link.hash==='#'+(page==='leaderboards'?'leaderboards':'guilds')));
   if(home) document.querySelectorAll('.topbar nav a').forEach(link=>link.classList.remove('nav-active'));
   window.scrollTo({top:0,behavior:'smooth'});
 }
@@ -339,7 +332,7 @@ function restoreHypixelStatus(){
   badge.classList.add(saved.statusClass||'status-unknown');
   if(saved.title) badge.title=saved.title;
 }
-renderMembers();renderGuildPageMembers();renderBoard();renderChat();
+renderMembers();renderGuildPageMembers();renderBoard();
 showPage(location.hash.slice(1)||'home');
 loadSavedApiData();
 restoreHypixelStatus();
