@@ -50,6 +50,11 @@ function renderGuildPageMembers(){
   const input=$('#guild-member-search');
   const query=input.value.toLowerCase();
   const members=data.members.filter(m=>m[0].toLowerCase().includes(query)).slice().sort((a,b)=>{
+    if(rosterSort.key==='rank'){
+      const aMaster=/guild[\s_-]*master/i.test(a[1]);
+      const bMaster=/guild[\s_-]*master/i.test(b[1]);
+      if(aMaster!==bMaster) return aMaster?(rosterSort.direction===-1?-1:1):(rosterSort.direction===-1?1:-1);
+    }
     const index=rosterSort.key==='rank'?1:0;
     return String(a[index]||'').localeCompare(String(b[index]||''),undefined,{sensitivity:'base',numeric:true})*rosterSort.direction;
   });
