@@ -49,11 +49,12 @@ function mergeLeaderboardResults(results,generatedAt=Date.now()){
   }
   return {rows:[...players.values()],generatedAt,unavailable:results.reduce((sum,item)=>sum+(Number(item.result.unavailable)||0),0)};
 }
-const liveGuildData = readStoredData('tasty-guilds-rosters-v1');
-const combinedLeaderboards = readStoredData('tasty-guilds-leaderboards-v1');
+const liveGuildData = {};
+const combinedLeaderboards = {};
 const leaderboardRequests = new Set();
 const guildRosterRequests = new Set();
 let siteRefreshInProgress = false;
+let serverCacheSyncInProgress = false;
 let currentPage = 'home';
 const $ = s => document.querySelector(s);
 const initials = name => name.slice(0,2).toUpperCase();
@@ -200,8 +201,8 @@ async function loadCombinedLeaderboard(metric,force=true,refreshProfiles=force){
       }
       const failed=results.find(item=>!item.response.ok);
       if(failed) throw new Error(`${failed.guild==='fish'?'Tasty Fish':'Tasty Cod'}: ${failed.result.error||'Could not load this leaderboard.'}`);
-      combinedLeaderboards[metric]=mergeLeaderboardResults(results);
-      writeStoredData('tasty-guilds-leaderboards-v1',combinedLeaderboards);
+      const generatedAt=Math.min(...results.map(item=>Number(item.result.generatedAt)||Date.now()));
+      combinedLeaderboards[metric]=mergeLeaderboardResults(results,generatedAt);
       if(isCurrent()) renderBoard();
       return true;
     }
@@ -230,8 +231,7 @@ async function loadGuildRoster(g){
     const response=await fetch(`/api/guilds/${g}?refresh=1`,{cache:'no-store'});
     const result=await response.json();
     if(!response.ok) throw new Error(result.error||'The live guild roster is unavailable.');
-    liveGuildData[g]={name:result.guild,count:result.memberCount,updatedAt:Date.now(),members:result.members.map(member=>[member.name,member.rank,'member','',member.uuid])};
-    writeStoredData('tasty-guilds-rosters-v1',liveGuildData);
+    liveGuildData[g]={name:result.guild,count:result.memberCount,updatedAt:Number(result.updatedAt)||Date.now(),members:result.members.map(member=>[member.name,member.rank,'member','',member.uuid])};
     if(currentGuild===g){renderMembers();renderGuildPageMembers();}
     return true;
   }catch(error){
@@ -262,6 +262,8 @@ async function refreshAllApiData(){
   }
 }
 async function loadSavedApiData(){
+  if(serverCacheSyncInProgress) return;
+  serverCacheSyncInProgress=true;
   try{
     const response=await fetch('/api/cached-data',{cache:'no-store'});
     if(!response.ok) return;
@@ -287,13 +289,12 @@ async function loadSavedApiData(){
       changed=true;
     }
     if(changed){
-      writeStoredData('tasty-guilds-rosters-v1',liveGuildData);
-      writeStoredData('tasty-guilds-leaderboards-v1',combinedLeaderboards);
       renderMembers();
       renderGuildPageMembers();
       renderBoard();
     }
-  }catch{/* keep local saved data if the cache endpoint is temporarily unavailable */}
+  }catch{/* keep the current page data if the shared server cache is temporarily unavailable */}
+  finally{serverCacheSyncInProgress=false}
 }
 function setGuild(g){currentGuild=g;expanded=false;document.querySelectorAll('.switch').forEach(b=>b.classList.toggle('active',b.dataset.guild===g));document.querySelectorAll('.roster-guild-button').forEach(b=>b.classList.toggle('active',b.dataset.selectGuild===g));renderMembers();renderGuildPageMembers();renderBoard()}
 document.querySelectorAll('.switch').forEach(b=>b.addEventListener('click',()=>setGuild(b.dataset.guild)));
@@ -333,6 +334,7 @@ function showPage(page){
 document.querySelectorAll('.topbar nav a').forEach(link=>link.addEventListener('click',event=>{event.preventDefault();const page=link.hash.slice(1);history.pushState({page},'',`#${page}`);showPage(page)}));
 document.querySelector('.brand').addEventListener('click',event=>{event.preventDefault();history.pushState({page:'home'},'','#home');showPage('home')});
 window.addEventListener('popstate',()=>showPage(location.hash.slice(1)||'home'));
+setInterval(()=>{if(!document.hidden)loadSavedApiData()},15000);
 async function updateHypixelStatus(){
   const badge=document.querySelector('#hypixel-status');
   try{

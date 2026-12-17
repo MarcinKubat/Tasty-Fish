@@ -17,6 +17,8 @@ Run `npm start` with Node.js 20 or newer, then open the local address printed by
 
 The live roster backend reads separate server-side Railway variables for each guild: `HYPIXEL_API_KEY_FISH` and `HYPIXEL_API_KEY_COD`. It caches each guild response for five minutes. For backwards compatibility, Tasty Fish also accepts the existing `HYPIXEL_API_KEY` variable if `HYPIXEL_API_KEY_FISH` is not set. Never put a Hypixel key in `app.js` or any other browser code.
 
+Guild rosters and leaderboard results are served from the website server's shared cache, so visitors see the same refreshed API data instead of browser-specific saved copies. The cache is in server memory and is cleared if Railway restarts or redeploys the service; refresh the API again after that.
+
 Live roster rows show member ranks on the right and UUID-based Minecraft head images from MC-Heads, with Crafatar as an image fallback. If Hypixel omits a member name, the server checks Mojang's public profile endpoint and then Hypixel's player endpoint to resolve the UUID.
 
 ## Live leaderboards

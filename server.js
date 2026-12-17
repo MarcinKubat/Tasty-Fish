@@ -87,7 +87,7 @@ function apiKeyFor(slug) {
 
 async function getGuild(slug, force = false) {
   const cached = cache.get(slug);
-  if (!force && cached && Date.now() - cached.savedAt < cacheDurationMs) return cached.data;
+  if (!force && cached && Date.now() - cached.savedAt < cacheDurationMs) return { ...cached.data, updatedAt: cached.savedAt };
 
   const keyVariable = slug === 'cod' ? 'HYPIXEL_API_KEY_COD' : 'HYPIXEL_API_KEY_FISH';
   const apiKey = apiKeyFor(slug);
@@ -137,8 +137,9 @@ async function getGuild(slug, force = false) {
     memberCount: members.length,
     members
   };
-  cache.set(slug, { savedAt: Date.now(), data });
-  return data;
+  const savedAt = Date.now();
+  cache.set(slug, { savedAt, data });
+  return { ...data, updatedAt: savedAt };
 }
 
 async function withApiKeyQueue(apiKey, task) {
