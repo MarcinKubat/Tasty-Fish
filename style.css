@@ -82,5 +82,6 @@
 
 .leaderboard-api-controls{flex-direction:column;align-items:flex-start;gap:7px}
 @media(max-width:760px){.leaderboard-api-controls{width:auto}}
+.guild-roster-panel .roster-api-controls{flex-direction:column;align-items:flex-end;gap:7px}
 
 
