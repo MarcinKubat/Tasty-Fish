@@ -53,6 +53,7 @@ const liveGuildData = readStoredData('tasty-guilds-rosters-v1');
 const combinedLeaderboards = readStoredData('tasty-guilds-leaderboards-v1');
 const leaderboardRequests = new Set();
 const guildRosterRequests = new Set();
+let siteRefreshInProgress = false;
 let currentPage = 'home';
 const $ = s => document.querySelector(s);
 const initials = name => name.slice(0,2).toUpperCase();
@@ -65,11 +66,19 @@ function memberAvatar(member){
   return `<div class="avatar skin-avatar"><img src="${imageUrl}" data-fallback="${fallbackUrl}" alt="${escapeHtml(member[0])} Minecraft skin" loading="lazy" onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;this.dataset.fallback=''}else{this.remove()}"></div>`;
 }
 function renderMembers(){
-  const data = guildData[currentGuild]; const query = $('#member-search').value.toLowerCase();
-  const members = data.members.filter(m=>m[0].toLowerCase().includes(query));
-  $('#member-list').innerHTML = members.slice(0, expanded ? 20 : 5).map(m=>`<div class="member-row"><div class="avatar ${m[3]}">${initials(m[0])}</div><div><div class="member-name">${m[0]}</div><div class="member-rank">${m[1]}</div></div><span class="member-status ${m[2]==='online'?'online':''}">${m[2]==='online'?'● ONLINE':'◌ AWAY'}</span></div>`).join('') || '<div class="member-row">No members found.</div>';
-  $('#online-count').textContent=data.online;
-  document.querySelectorAll('.guild-card').forEach(card=>{card.classList.toggle('selected',card.dataset.guild===currentGuild);card.querySelector('.member-num').textContent=guildData[card.dataset.guild].count});
+  const live=Boolean(liveGuildData[currentGuild]);
+  const data=liveGuildData[currentGuild]||guildData[currentGuild];
+  const query=$('#member-search').value.toLowerCase();
+  const members=data.members.filter(m=>m[0].toLowerCase().includes(query));
+  $('#member-list').innerHTML=members.slice(0,expanded?20:5).map(m=>live
+    ?`<div class="member-row">${memberAvatar(m)}<div><div class="member-name">${escapeHtml(m[0])}</div><div class="member-rank">${escapeHtml(m[1])}</div></div></div>`
+    :`<div class="member-row"><div class="avatar ${m[3]}">${initials(m[0])}</div><div><div class="member-name">${m[0]}</div><div class="member-rank">${m[1]}</div></div><span class="member-status ${m[2]==='online'?'online':''}">${m[2]==='online'?'● ONLINE':'◌ AWAY'}</span></div>`
+  ).join('')||'<div class="member-row">No members found.</div>';
+  const count=$('#online-count').parentElement;
+  count.innerHTML=live?`${data.count} MEMBERS`:`<i class="online-dot"></i> <b id="online-count">${data.online}</b> online`;
+  const sampleTag=$('.roster-panel .sample-tag');
+  if(sampleTag) sampleTag.textContent=live?'LIVE ROSTER':'SAMPLE DATA';
+  document.querySelectorAll('.guild-card').forEach(card=>{card.classList.toggle('selected',card.dataset.guild===currentGuild);card.querySelector('.member-num').textContent=(liveGuildData[card.dataset.guild]||guildData[card.dataset.guild]).count});
   $('#show-members').innerHTML=expanded?'SHOW FEWER MEMBERS <span>↑</span>':'SHOW ALL MEMBERS <span>↓</span>';
 }
 function renderGuildPageMembers(){
@@ -103,7 +112,7 @@ function renderGuildPageMembers(){
 function updateGuildRefreshControls(){
   const button=$('#guild-refresh');
   if(!button) return;
-  const refreshing=guildRosterRequests.has(currentGuild);
+  const refreshing=siteRefreshInProgress||guildRosterRequests.has(currentGuild);
   button.disabled=refreshing;
   button.textContent=refreshing?'REFRESHING…':'REFRESH API';
   $('#guild-updated').textContent=`Last refreshed: ${formatRefreshTime(liveGuildData[currentGuild]?.updatedAt)}`;
@@ -111,7 +120,7 @@ function updateGuildRefreshControls(){
 function updateLeaderboardRefreshControls(){
   const button=$('#leaderboard-refresh');
   if(!button) return;
-  const refreshing=leaderboardRequests.has(`combined:${board}`);
+  const refreshing=siteRefreshInProgress||leaderboardRequests.has(`combined:${board}`);
   button.disabled=refreshing;
   button.textContent=refreshing?'REFRESHING…':'REFRESH API';
   $('#leaderboard-updated').textContent=`Last refreshed: ${formatRefreshTime(combinedLeaderboards[board]?.generatedAt)}`;
@@ -152,11 +161,11 @@ function renderBoard(){
   $('#leader-note').innerHTML=`<span>↗</span> ${note}${unavailable}`;
 }
 const wait = ms => new Promise(resolve=>setTimeout(resolve,ms));
-async function loadCombinedLeaderboard(metric,force=true){
+async function loadCombinedLeaderboard(metric,force=true,refreshProfiles=force){
   const cached=combinedLeaderboards[metric];
-  if(cached&&!force){if(metric===board)renderBoard();return}
+  if(cached&&!force){if(metric===board)renderBoard();return true}
   const requestKey=`combined:${metric}`;
-  if(leaderboardRequests.has(requestKey)) return;
+  if(leaderboardRequests.has(requestKey)) return false;
   leaderboardRequests.add(requestKey);
   const isCurrent=()=>metric===board;
   if(isCurrent()){
@@ -173,7 +182,7 @@ async function loadCombinedLeaderboard(metric,force=true){
       const results=await Promise.all(['fish','cod'].map(async guild=>{
         const firstRequest=force&&forceFirstRequest.has(guild);
         if(firstRequest) forceFirstRequest.delete(guild);
-        const query=firstRequest?'?refresh=1':force?'?wait=1':'';
+        const query=firstRequest?`?refresh=1${refreshProfiles?'':'&profiles=0'}`:force?'?wait=1':'';
         const response=await fetch(`/api/leaderboards/${guild}/${metric}${query}`,{cache:'no-store'});
         return {guild,response,result:await response.json()};
       }));
@@ -194,7 +203,7 @@ async function loadCombinedLeaderboard(metric,force=true){
       combinedLeaderboards[metric]=mergeLeaderboardResults(results);
       writeStoredData('tasty-guilds-leaderboards-v1',combinedLeaderboards);
       if(isCurrent()) renderBoard();
-      return;
+      return true;
     }
     throw new Error('This refresh is taking longer than expected. Your saved rankings are still available.');
   }catch(error){
@@ -207,13 +216,14 @@ async function loadCombinedLeaderboard(metric,force=true){
         $('#leader-note').innerHTML=`<span>!</span> ${escapeHtml(error.message)}`;
       }
     }
+    return false;
   }finally{
     leaderboardRequests.delete(requestKey);
     if(isCurrent()) updateLeaderboardRefreshControls();
   }
 }
 async function loadGuildRoster(g){
-  if(guildRosterRequests.has(g)) return;
+  if(guildRosterRequests.has(g)) return false;
   guildRosterRequests.add(g);
   if(currentGuild===g){updateGuildRefreshControls();$('#guild-data-message').textContent='Refreshing guild roster from Hypixel. Saved members remain visible.';}
   try{
@@ -222,12 +232,33 @@ async function loadGuildRoster(g){
     if(!response.ok) throw new Error(result.error||'The live guild roster is unavailable.');
     liveGuildData[g]={name:result.guild,count:result.memberCount,updatedAt:Date.now(),members:result.members.map(member=>[member.name,member.rank,'member','',member.uuid])};
     writeStoredData('tasty-guilds-rosters-v1',liveGuildData);
-    if(currentGuild===g){renderGuildPageMembers();}
+    if(currentGuild===g){renderMembers();renderGuildPageMembers();}
+    return true;
   }catch(error){
     if(currentGuild===g){$('#guild-data-message').textContent=liveGuildData[g]?`Refresh failed; keeping saved roster from ${formatRefreshTime(liveGuildData[g].updatedAt)}. ${error.message}`:`Could not load the roster. ${error.message}`;}
+    return false;
   }finally{
     guildRosterRequests.delete(g);
     if(currentGuild===g) updateGuildRefreshControls();
+  }
+}
+async function refreshAllApiData(){
+  if(siteRefreshInProgress) return;
+  siteRefreshInProgress=true;
+  updateGuildRefreshControls();
+  updateLeaderboardRefreshControls();
+  updateHypixelStatus();
+  try{
+    await Promise.all(['fish','cod'].map(loadGuildRoster));
+    const levelRefreshed=await loadCombinedLeaderboard('level',true,true);
+    await loadCombinedLeaderboard('networth',true,!levelRefreshed);
+  }finally{
+    siteRefreshInProgress=false;
+    updateGuildRefreshControls();
+    updateLeaderboardRefreshControls();
+    renderMembers();
+    renderGuildPageMembers();
+    renderBoard();
   }
 }
 async function loadSavedApiData(){
@@ -258,6 +289,7 @@ async function loadSavedApiData(){
     if(changed){
       writeStoredData('tasty-guilds-rosters-v1',liveGuildData);
       writeStoredData('tasty-guilds-leaderboards-v1',combinedLeaderboards);
+      renderMembers();
       renderGuildPageMembers();
       renderBoard();
     }
@@ -268,8 +300,8 @@ document.querySelectorAll('.switch').forEach(b=>b.addEventListener('click',()=>s
 document.querySelectorAll('.roster-guild-button').forEach(b=>b.addEventListener('click',()=>setGuild(b.dataset.selectGuild)));
 document.querySelectorAll('.guild-card').forEach(c=>c.addEventListener('click',()=>setGuild(c.dataset.guild)));
 document.querySelectorAll('.leader-tab').forEach(b=>b.addEventListener('click',()=>{board=b.dataset.board;leaderboardSort={key:'score',direction:-1};document.querySelectorAll('.leader-tab').forEach(t=>t.classList.toggle('active',t===b));renderBoard()}));
-$('#leaderboard-refresh').addEventListener('click',()=>{updateHypixelStatus();loadCombinedLeaderboard(board,true)});
-$('#guild-refresh').addEventListener('click',()=>{updateHypixelStatus();loadGuildRoster(currentGuild)});
+$('#leaderboard-refresh').addEventListener('click',refreshAllApiData);
+$('#guild-refresh').addEventListener('click',refreshAllApiData);
 $('#member-search').addEventListener('input',renderMembers);
 $('#guild-member-search').addEventListener('input',renderGuildPageMembers);
 $('#leaderboard-search').addEventListener('input',renderBoard);
@@ -284,7 +316,7 @@ document.querySelectorAll('.sort-button').forEach(button=>button.addEventListene
   renderGuildPageMembers();
 }));
 $('#show-members').addEventListener('click',()=>{expanded=!expanded;renderMembers()});
-const pageSections={home:['.hero','.guild-section','.community-section','.join-strip'],guilds:['.guild-section'],leaderboards:['.community-section']};
+const pageSections={home:['.hero'],guilds:['.guild-section'],leaderboards:['.community-section']};
 function showPage(page){
   if(!pageSections[page]) page='home';
   currentPage=page;

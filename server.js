@@ -241,7 +241,7 @@ async function leaderboardScore(metric, profile, uuid) {
   return Number.isFinite(networth) && networth >= 0 ? { score: networth } : { apiOff: true };
 }
 
-async function buildLeaderboard(job, slug, metric, force = false) {
+async function buildLeaderboard(job, slug, metric, force = false, refreshProfiles = force) {
   const apiKey = apiKeyFor(slug);
   if (!apiKey) {
     const error = new Error(`Railway variable ${slug === 'cod' ? 'HYPIXEL_API_KEY_COD' : 'HYPIXEL_API_KEY_FISH'} is not set.`);
@@ -258,7 +258,7 @@ async function buildLeaderboard(job, slug, metric, force = false) {
     while (next < guild.members.length && !fatalError) {
       const member = guild.members[next++];
       try {
-        const profile = await getPlayerSkyBlockProfile(member.uuid, apiKey, force);
+        const profile = await getPlayerSkyBlockProfile(member.uuid, apiKey, refreshProfiles);
         const score = await leaderboardScore(metric, profile, member.uuid);
         if (score.apiOff) rows.push({ name: member.name, uuid: member.uuid, status: 'api-off' });
         else rows.push({ name: member.name, uuid: member.uuid, score: score.score });
@@ -284,7 +284,7 @@ async function buildLeaderboard(job, slug, metric, force = false) {
   };
 }
 
-function requestLeaderboard(slug, metric, force = false, waitForJob = false) {
+function requestLeaderboard(slug, metric, force = false, waitForJob = false, refreshProfiles = force) {
   const cacheKey = `${slug}:${metric}`;
   const cached = leaderboardCache.get(cacheKey);
   let job = leaderboardJobs.get(cacheKey);
@@ -306,7 +306,7 @@ function requestLeaderboard(slug, metric, force = false, waitForJob = false) {
   if (!job) {
     job = { status: 'loading', startedAt: Date.now(), processed: 0, total: 0, unavailable: 0 };
     leaderboardJobs.set(cacheKey, job);
-    buildLeaderboard(job, slug, metric, force).then(data => {
+    buildLeaderboard(job, slug, metric, force, refreshProfiles).then(data => {
       job.status = 'ready';
       job.data = data;
       job.finishedAt = Date.now();
@@ -366,7 +366,7 @@ const server = http.createServer(async (req, res) => {
   }
   const leaderboardMatch = url.pathname.match(/^\/api\/leaderboards\/(fish|cod)\/(level|networth)$/);
   if (req.method === 'GET' && leaderboardMatch) {
-    const result = requestLeaderboard(leaderboardMatch[1], leaderboardMatch[2], url.searchParams.get('refresh') === '1', url.searchParams.get('wait') === '1');
+    const result = requestLeaderboard(leaderboardMatch[1], leaderboardMatch[2], url.searchParams.get('refresh') === '1', url.searchParams.get('wait') === '1', url.searchParams.get('profiles') !== '0');
     if (result.status === 'ready') sendJson(res, 200, result.data);
     else if (result.status === 'error') sendJson(res, result.errorStatus || 502, { error: result.error });
     else sendJson(res, 202, { status: 'loading', processed: result.processed, total: result.total });

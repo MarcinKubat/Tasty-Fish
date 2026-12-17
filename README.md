@@ -25,3 +25,5 @@ The SkyBlock Level board uses each member's selected Hypixel SkyBlock profile. N
 
 For Railway, deploy this folder as a Node.js service using `npm start`. Add `HYPIXEL_API_KEY_FISH` and `HYPIXEL_API_KEY_COD` in the service's Variables settings, each with its matching guild's key. The custom domain can remain attached to that service in Railway's Networking settings.
 
+Either Refresh API button refreshes both guild rosters and both leaderboards. SkyBlock profiles are refreshed once and reused to calculate both leaderboard types.
+

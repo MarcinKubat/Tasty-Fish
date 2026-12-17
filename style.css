@@ -90,5 +90,6 @@
 .guild-roster-panel.cod-selected{background:#111b24}
 .guild-roster-panel.cod-selected .api-refresh-button{border-color:#397584;background:#142b35;color:#9be7ef}
 .guild-roster-panel.cod-selected .api-refresh-button:hover:not(:disabled){background:#1a3a45;color:#d4f8fb}
+.home-view footer{display:none}
 
 
