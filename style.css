@@ -46,3 +46,14 @@
 .leader-sort-header .guild-column-sort,.leaderboard-panel .leader-guild{position:relative;left:-8px;text-align:center}
 .leader-sort-header .guild-column-sort{font-size:12px}
 @media(max-width:600px){.leaderboard-panel .panel-kicker{font-size:9px}.leaderboard-panel .panel-head h3{font-size:22px}.leaderboard-panel .leader-tab{font-size:9px}.leader-sort-header .guild-column-sort,.leaderboard-panel .leader-guild{left:-5px}.leader-sort-header .guild-column-sort{font-size:10px}}
+.leader-sort-header>[aria-hidden="true"]:first-child{grid-column:1}
+.leader-sort-header>[aria-hidden="true"]:nth-child(2){grid-column:2}
+.leader-sort-header [data-leader-sort="name"]{grid-column:3}
+.leader-sort-header [data-leader-sort="guild"]{grid-column:4;justify-self:stretch;width:100%;position:static;text-align:center}
+.leader-sort-header [data-leader-sort="score"]{grid-column:5}
+.leaderboard-panel .leader-row>.leader-rank{grid-column:1}
+.leaderboard-panel .leader-row>.avatar{grid-column:2}
+.leaderboard-panel .leader-row>.member-name{grid-column:3}
+.leaderboard-panel .leader-row>.leader-guild{grid-column:4;justify-self:stretch;width:100%;position:static;text-align:center}
+.leaderboard-panel .leader-row>.leader-value{grid-column:5}
+@media(max-width:600px){.leader-sort-header [data-leader-sort="guild"]{font-size:10px}}
