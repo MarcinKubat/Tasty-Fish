@@ -50,4 +50,20 @@ document.querySelectorAll('.guild-card').forEach(c=>c.addEventListener('click',(
 document.querySelectorAll('.leader-tab').forEach(b=>b.addEventListener('click',()=>{board=b.dataset.board;document.querySelectorAll('.leader-tab').forEach(t=>t.classList.toggle('active',t===b));renderBoard()}));
 $('#member-search').addEventListener('input',renderMembers);
 $('#show-members').addEventListener('click',()=>{expanded=!expanded;renderMembers()});
+const pageSections={home:['.hero','.guild-section','.community-section','.chat-section','.join-strip'],guilds:['.guild-section','.community-section'],leaderboards:['.community-section'],'guild-chat':['.chat-section']};
+function showPage(page){
+  if(!pageSections[page]) page='home';
+  const home=page==='home';
+  document.querySelectorAll('main>section').forEach(section=>{section.classList.add('page-view');section.classList.toggle('is-current',pageSections[page].includes('.'+section.classList[0]));});
+  const community=document.querySelector('.community-section');
+  community.classList.toggle('guild-roster-only',page==='guilds');
+  community.classList.toggle('leaderboard-only',page==='leaderboards');
+  document.querySelector('.shell').classList.toggle('home-view',home);
+  document.querySelectorAll('.topbar nav a').forEach(link=>link.classList.toggle('nav-active',link.hash==='#'+(page==='leaderboards'?'leaderboards':page==='guild-chat'?'guild-chat':'guilds')));
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+document.querySelectorAll('.topbar nav a').forEach(link=>link.addEventListener('click',event=>{event.preventDefault();const page=link.hash.slice(1);history.pushState({page},'',`#${page}`);showPage(page)}));
+document.querySelector('.brand').addEventListener('click',event=>{event.preventDefault();history.pushState({page:'home'},'','#home');showPage('home')});
+window.addEventListener('popstate',()=>showPage(location.hash.slice(1)||'home'));
 renderMembers();renderBoard();renderChat();
+showPage(location.hash.slice(1)||'home');
