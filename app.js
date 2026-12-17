@@ -25,7 +25,7 @@ const guildData = {
 let currentGuild = 'fish';
 let board = 'skill';
 let expanded = false;
-let rosterSort = { key: 'name', direction: 1 };
+let rosterSort = { key: 'rank', direction: -1 };
 const liveGuildData = {};
 const $ = s => document.querySelector(s);
 const initials = name => name.slice(0,2).toUpperCase();
