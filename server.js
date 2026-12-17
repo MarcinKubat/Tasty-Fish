@@ -13,10 +13,11 @@ const profileCache = new Map();
 const leaderboardCache = new Map();
 const leaderboardJobs = new Map();
 const apiPauseUntil = new Map();
+const apiRequestQueues = new Map();
+const profileRequests = new Map();
 const cacheDurationMs = 5 * 60 * 1000;
 const nameCacheDurationMs = 24 * 60 * 60 * 1000;
 const profileCacheDurationMs = 60 * 60 * 1000;
-const leaderboardCacheDurationMs = 15 * 60 * 1000;
 const mimeTypes = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -84,9 +85,9 @@ function apiKeyFor(slug) {
     : (process.env.HYPIXEL_API_KEY_FISH || process.env.HYPIXEL_API_KEY);
 }
 
-async function getGuild(slug) {
+async function getGuild(slug, force = false) {
   const cached = cache.get(slug);
-  if (cached && Date.now() - cached.savedAt < cacheDurationMs) return cached.data;
+  if (!force && cached && Date.now() - cached.savedAt < cacheDurationMs) return cached.data;
 
   const keyVariable = slug === 'cod' ? 'HYPIXEL_API_KEY_COD' : 'HYPIXEL_API_KEY_FISH';
   const apiKey = apiKeyFor(slug);
@@ -98,9 +99,19 @@ async function getGuild(slug) {
 
   const url = new URL('https://api.hypixel.net/v2/guild');
   url.searchParams.set('name', guildNames[slug]);
-  const response = await fetch(url, {
-    headers: { 'API-Key': apiKey },
-    signal: AbortSignal.timeout(12000)
+  const response = await withApiKeyQueue(apiKey, async () => {
+    const pauseUntil = apiPauseUntil.get(apiKey) || 0;
+    if (pauseUntil > Date.now()) await new Promise(resolve => setTimeout(resolve, pauseUntil - Date.now()));
+    const result = await fetch(url, {
+      headers: { 'API-Key': apiKey },
+      signal: AbortSignal.timeout(12000)
+    });
+    const remainingHeader = result.headers.get('RateLimit-Remaining');
+    const resetSeconds = Number(result.headers.get('RateLimit-Reset'));
+    if (remainingHeader !== null && Number(remainingHeader) === 0) {
+      apiPauseUntil.set(apiKey, Date.now() + (Number.isFinite(resetSeconds) && resetSeconds > 0 ? resetSeconds * 1000 : 60000));
+    }
+    return result;
   });
   const result = await response.json();
   if (!response.ok || !result.success) {
@@ -130,41 +141,78 @@ async function getGuild(slug) {
   return data;
 }
 
-async function getPlayerSkyBlockProfile(uuid, apiKey) {
+async function withApiKeyQueue(apiKey, task) {
+  const previous = apiRequestQueues.get(apiKey) || Promise.resolve();
+  let release;
+  const turn = new Promise(resolve => { release = resolve; });
+  const queued = previous.then(() => turn);
+  apiRequestQueues.set(apiKey, queued);
+  await previous;
+  try { return await task(); }
+  finally {
+    release();
+    if (apiRequestQueues.get(apiKey) === queued) apiRequestQueues.delete(apiKey);
+  }
+}
+
+async function requestPlayerSkyBlockProfile(cleanUuid, apiKey) {
+  return withApiKeyQueue(apiKey, async () => {
+    const url = new URL('https://api.hypixel.net/v2/skyblock/profiles');
+    url.searchParams.set('uuid', cleanUuid);
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      const pauseUntil = apiPauseUntil.get(apiKey) || 0;
+      if (pauseUntil > Date.now()) await new Promise(resolve => setTimeout(resolve, pauseUntil - Date.now()));
+      const response = await fetch(url, { headers: { 'API-Key': apiKey }, signal: AbortSignal.timeout(12000) });
+      const remainingHeader = response.headers.get('RateLimit-Remaining');
+      const remaining = remainingHeader === null ? Number.NaN : Number(remainingHeader);
+      const resetSeconds = Number(response.headers.get('RateLimit-Reset'));
+      const retryAfter = response.headers.get('Retry-After');
+      const retryAfterSeconds = Number(retryAfter);
+      const retryAfterDate = Date.parse(retryAfter || '');
+      const retryMs = Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0
+        ? retryAfterSeconds * 1000
+        : Number.isFinite(retryAfterDate) ? Math.max(0, retryAfterDate - Date.now())
+          : Number.isFinite(resetSeconds) && resetSeconds > 0 ? resetSeconds * 1000 : 5000;
+      if (remaining === 0) apiPauseUntil.set(apiKey, Date.now() + (resetSeconds > 0 ? resetSeconds * 1000 : 60000));
+      if (response.status === 429) {
+        apiPauseUntil.set(apiKey, Date.now() + retryMs + 250);
+        if (attempt < 3) continue;
+        const error = new Error('Hypixel is still rate limiting profile requests. The guild leaderboard can be refreshed after the limit resets.');
+        error.status = 429;
+        throw error;
+      }
+      if (response.status === 403) {
+        const error = new Error('Hypixel rejected this guild’s API key.');
+        error.status = 403;
+        throw error;
+      }
+      let result;
+      try { result = await response.json(); }
+      catch { result = {}; }
+      if (!response.ok || !result.success) {
+        const error = new Error('Hypixel could not return a SkyBlock profile.');
+        error.status = response.status || 502;
+        throw error;
+      }
+      const profiles = Array.isArray(result.profiles) ? result.profiles : [];
+      return profiles.find(candidate => candidate.selected) || profiles[0] || null;
+    }
+    return null;
+  });
+}
+
+async function getPlayerSkyBlockProfile(uuid, apiKey, force = false) {
   const cleanUuid = String(uuid || '').replace(/-/g, '');
   const cached = profileCache.get(cleanUuid);
-  if (cached && Date.now() - cached.savedAt < profileCacheDurationMs) return cached.profile;
+  if (!force && cached && Date.now() - cached.savedAt < profileCacheDurationMs) return cached.profile;
+  if (profileRequests.has(cleanUuid)) return profileRequests.get(cleanUuid);
 
-  const url = new URL('https://api.hypixel.net/v2/skyblock/profiles');
-  url.searchParams.set('uuid', cleanUuid);
-  const pauseUntil = apiPauseUntil.get(apiKey) || 0;
-  if (pauseUntil > Date.now()) await new Promise(resolve => setTimeout(resolve, pauseUntil - Date.now()));
-  const response = await fetch(url, { headers: { 'API-Key': apiKey }, signal: AbortSignal.timeout(12000) });
-  const remaining = Number(response.headers.get('RateLimit-Remaining'));
-  const resetSeconds = Number(response.headers.get('RateLimit-Reset'));
-  if (remaining === 0) apiPauseUntil.set(apiKey, Date.now() + (Number.isFinite(resetSeconds) && resetSeconds > 0 ? resetSeconds : 60) * 1000);
-  if (response.status === 429) {
-    const error = new Error('Hypixel API rate limit reached while loading player profiles. Wait for the key limit to reset, then try again.');
-    error.status = 429;
-    throw error;
-  }
-  if (response.status === 403) {
-    const error = new Error('Hypixel rejected this guild’s API key.');
-    error.status = 403;
-    throw error;
-  }
-  let result;
-  try { result = await response.json(); }
-  catch { result = {}; }
-  if (!response.ok || !result.success) {
-    const error = new Error('Hypixel could not return a SkyBlock profile.');
-    error.status = response.status || 502;
-    throw error;
-  }
-  const profiles = Array.isArray(result.profiles) ? result.profiles : [];
-  const profile = profiles.find(candidate => candidate.selected) || profiles[0] || null;
-  profileCache.set(cleanUuid, { profile, savedAt: Date.now() });
-  return profile;
+  const request = requestPlayerSkyBlockProfile(cleanUuid, apiKey).then(profile => {
+    profileCache.set(cleanUuid, { profile, savedAt: Date.now() });
+    return profile;
+  }).finally(() => profileRequests.delete(cleanUuid));
+  profileRequests.set(cleanUuid, request);
+  return request;
 }
 
 function memberProfileFor(profile, uuid) {
@@ -193,14 +241,14 @@ async function leaderboardScore(metric, profile, uuid) {
   return Number.isFinite(networth) && networth >= 0 ? { score: networth } : { apiOff: true };
 }
 
-async function buildLeaderboard(job, slug, metric) {
+async function buildLeaderboard(job, slug, metric, force = false) {
   const apiKey = apiKeyFor(slug);
   if (!apiKey) {
     const error = new Error(`Railway variable ${slug === 'cod' ? 'HYPIXEL_API_KEY_COD' : 'HYPIXEL_API_KEY_FISH'} is not set.`);
     error.status = 503;
     throw error;
   }
-  const guild = await getGuild(slug);
+  const guild = await getGuild(slug, force);
   job.total = guild.members.length;
   const rows = [];
   let next = 0;
@@ -210,7 +258,7 @@ async function buildLeaderboard(job, slug, metric) {
     while (next < guild.members.length && !fatalError) {
       const member = guild.members[next++];
       try {
-        const profile = await getPlayerSkyBlockProfile(member.uuid, apiKey);
+        const profile = await getPlayerSkyBlockProfile(member.uuid, apiKey, force);
         const score = await leaderboardScore(metric, profile, member.uuid);
         if (score.apiOff) rows.push({ name: member.name, uuid: member.uuid, status: 'api-off' });
         else rows.push({ name: member.name, uuid: member.uuid, score: score.score });
@@ -236,22 +284,29 @@ async function buildLeaderboard(job, slug, metric) {
   };
 }
 
-function requestLeaderboard(slug, metric) {
+function requestLeaderboard(slug, metric, force = false, waitForJob = false) {
   const cacheKey = `${slug}:${metric}`;
   const cached = leaderboardCache.get(cacheKey);
-  if (cached && Date.now() - cached.savedAt < leaderboardCacheDurationMs) {
-    return { status: 'ready', data: cached.data };
-  }
-
   let job = leaderboardJobs.get(cacheKey);
-  if (job?.status === 'error' && Date.now() - job.finishedAt > 30000) {
+  if (job?.status === 'loading') return job;
+  if (waitForJob) {
+    if (job?.status === 'ready') return { status: 'ready', data: job.data };
+    if (job?.status === 'error') return job;
+    return { status: 'error', errorStatus: 409, error: 'The refresh job is no longer available. Click Refresh API to try again.' };
+  }
+  if (!force && cached) return { status: 'ready', data: cached.data };
+
+  if (force && job?.status !== 'loading') {
+    leaderboardJobs.delete(cacheKey);
+    job = null;
+  } else if (job?.status === 'error' && Date.now() - job.finishedAt > 30000) {
     leaderboardJobs.delete(cacheKey);
     job = null;
   }
   if (!job) {
     job = { status: 'loading', startedAt: Date.now(), processed: 0, total: 0, unavailable: 0 };
     leaderboardJobs.set(cacheKey, job);
-    buildLeaderboard(job, slug, metric).then(data => {
+    buildLeaderboard(job, slug, metric, force).then(data => {
       job.status = 'ready';
       job.data = data;
       job.finishedAt = Date.now();
@@ -264,6 +319,19 @@ function requestLeaderboard(slug, metric) {
     });
   }
   return job.status === 'ready' ? { status: 'ready', data: job.data } : job;
+}
+
+function getCachedApiData() {
+  const guilds = Object.fromEntries([...cache.entries()].map(([slug, entry]) => [slug, { ...entry.data, updatedAt: entry.savedAt }]));
+  const leaderboards = {};
+  for (const metric of ['level', 'networth']) {
+    leaderboards[metric] = {};
+    for (const slug of ['fish', 'cod']) {
+      const entry = leaderboardCache.get(`${slug}:${metric}`);
+      if (entry) leaderboards[metric][slug] = { data: entry.data, savedAt: entry.savedAt };
+    }
+  }
+  return { guilds, leaderboards };
 }
 
 async function serveStatic(req, res, pathname) {
@@ -292,9 +360,13 @@ async function serveStatic(req, res, pathname) {
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+  if (req.method === 'GET' && url.pathname === '/api/cached-data') {
+    sendJson(res, 200, getCachedApiData());
+    return;
+  }
   const leaderboardMatch = url.pathname.match(/^\/api\/leaderboards\/(fish|cod)\/(level|networth)$/);
   if (req.method === 'GET' && leaderboardMatch) {
-    const result = requestLeaderboard(leaderboardMatch[1], leaderboardMatch[2]);
+    const result = requestLeaderboard(leaderboardMatch[1], leaderboardMatch[2], url.searchParams.get('refresh') === '1', url.searchParams.get('wait') === '1');
     if (result.status === 'ready') sendJson(res, 200, result.data);
     else if (result.status === 'error') sendJson(res, result.errorStatus || 502, { error: result.error });
     else sendJson(res, 202, { status: 'loading', processed: result.processed, total: result.total });
@@ -302,7 +374,7 @@ const server = http.createServer(async (req, res) => {
   }
   const match = url.pathname.match(/^\/api\/guilds\/(fish|cod)$/);
   if (req.method === 'GET' && match) {
-    try { sendJson(res, 200, await getGuild(match[1])); }
+    try { sendJson(res, 200, await getGuild(match[1], url.searchParams.get('refresh') === '1')); }
     catch (error) { sendJson(res, error.status || 502, { error: error.message || 'Hypixel request failed.' }); }
     return;
   }

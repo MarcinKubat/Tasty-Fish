@@ -60,3 +60,12 @@
 .leaderboard-panel .api-off-value{color:#ffc979}
 .leader-sort-header,.leaderboard-panel .leader-row{grid-template-columns:26px 36px minmax(0,1.3fr) minmax(88px,.8fr) 132px}
 @media(max-width:600px){.leader-sort-header,.leaderboard-panel .leader-row{grid-template-columns:23px 30px minmax(0,1fr) minmax(72px,.8fr) 105px}}
+.leaderboard-tools{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0 6px}
+.leaderboard-tools .leaderboard-search{align-self:auto;margin:0}
+.leaderboard-api-controls,.roster-api-controls{display:flex;align-items:center;gap:12px;white-space:nowrap}
+.api-refresh-button{border:1px solid #345477;border-radius:4px;padding:9px 12px;background:#14253b;color:#a8cefa;font:10px var(--mono);letter-spacing:.08em;cursor:pointer}
+.api-refresh-button:hover:not(:disabled){background:#1b3554;color:#fff}
+.api-refresh-button:disabled{opacity:.62;cursor:wait}
+.leaderboard-api-controls>span,.roster-api-controls>span{color:#929fb2;font:10px var(--mono)}
+.guild-roster-panel .roster-tools{flex-wrap:wrap;gap:12px}
+@media(max-width:760px){.leaderboard-tools{align-items:flex-start;flex-direction:column}.leaderboard-api-controls{justify-content:space-between;width:100%}.guild-roster-panel .roster-api-controls{justify-content:space-between;width:100%}}

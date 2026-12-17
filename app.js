@@ -27,9 +27,34 @@ let board = 'level';
 let expanded = false;
 let rosterSort = { key: 'rank', direction: -1 };
 let leaderboardSort = { key: 'score', direction: -1 };
-const liveGuildData = {};
-const combinedLeaderboards = {};
+function readStoredData(key){try{const data=JSON.parse(localStorage.getItem(key)||'{}');return data&&typeof data==='object'?data:{}}catch{return{}}}
+function writeStoredData(key,data){try{localStorage.setItem(key,JSON.stringify(data))}catch{}}
+function formatRefreshTime(timestamp){return timestamp?new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(new Date(timestamp)):'Never'}
+function mergeLeaderboardResults(results,generatedAt=Date.now()){
+  const players=new Map();
+  for(const item of results){
+    const guildName=item.guild==='fish'?'Tasty Fish':'Tasty Cod';
+    for(const row of item.result.rows||[]){
+      const identity=String(row.uuid||row.name).toLowerCase();
+      const existing=players.get(identity);
+      if(!existing) players.set(identity,{...row,guild:guildName});
+      else{
+        const guilds=new Set(existing.guild.split(' · '));
+        guilds.add(guildName);
+        existing.guild=[...guilds].join(' · ');
+        if(existing.status==='api-off'&&row.status!=='api-off'){
+          existing.score=row.score;
+          delete existing.status;
+        }else if(row.status!=='api-off'&&Number(row.score)>Number(existing.score)) existing.score=row.score;
+      }
+    }
+  }
+  return {rows:[...players.values()],generatedAt,unavailable:results.reduce((sum,item)=>sum+(Number(item.result.unavailable)||0),0)};
+}
+const liveGuildData = readStoredData('tasty-guilds-rosters-v1');
+const combinedLeaderboards = readStoredData('tasty-guilds-leaderboards-v1');
 const leaderboardRequests = new Set();
+const guildRosterRequests = new Set();
 let currentPage = 'home';
 const $ = s => document.querySelector(s);
 const initials = name => name.slice(0,2).toUpperCase();
@@ -67,17 +92,35 @@ function renderGuildPageMembers(){
   const live=Boolean(liveGuildData[currentGuild]);
   const count=$('#guild-online-count').parentElement;
   count.innerHTML=live?`<b id="guild-online-count">${data.count}</b> MEMBERS`:`<i class="online-dot"></i><b id="guild-online-count">${data.online}</b> online`;
-  $('#guild-data-message').textContent=live?'Live guild roster from Hypixel.':'Preview names until the Hypixel key is connected.';
+  $('#guild-data-message').textContent=live?'Guild roster from Hypixel.':'Preview roster. Click Refresh API to load live members.';
   document.querySelectorAll('.sort-button').forEach(button=>{
     const selected=button.dataset.sort===rosterSort.key;
     button.setAttribute('aria-sort',selected?(rosterSort.direction===1?'ascending':'descending'):'none');
     button.querySelector('.sort-arrow').textContent=selected?(rosterSort.direction===1?'↑':'↓'):'↕';
   });
   $('#guild-member-list').innerHTML=members.map(m=>`<div class="member-row">${memberAvatar(m)}<div class="guild-player-name">${escapeHtml(m[0])}</div><span class="guild-rank-badge">${escapeHtml(m[1])}</span></div>`).join('')||'<div class="member-row">No members found.</div>';
+  updateGuildRefreshControls();
+}
+function updateGuildRefreshControls(){
+  const button=$('#guild-refresh');
+  if(!button) return;
+  const refreshing=guildRosterRequests.has(currentGuild);
+  button.disabled=refreshing;
+  button.textContent=refreshing?'REFRESHING…':'REFRESH API';
+  $('#guild-updated').textContent=`Last refreshed: ${formatRefreshTime(liveGuildData[currentGuild]?.updatedAt)}`;
+}
+function updateLeaderboardRefreshControls(){
+  const button=$('#leaderboard-refresh');
+  if(!button) return;
+  const refreshing=leaderboardRequests.has(`combined:${board}`);
+  button.disabled=refreshing;
+  button.textContent=refreshing?'REFRESHING…':'REFRESH API';
+  $('#leaderboard-updated').textContent=`Last refreshed: ${formatRefreshTime(combinedLeaderboards[board]?.generatedAt)}`;
 }
 function renderBoard(){
   const data=combinedLeaderboards[board];
   const query=$('#leaderboard-search').value.trim().toLocaleLowerCase();
+  updateLeaderboardRefreshControls();
   $('#leader-score-label').textContent=board==='level'?'SkyBlock Level':'Networth';
   document.querySelectorAll('.leader-sort-button').forEach(button=>{
     const selected=button.dataset.leaderSort===leaderboardSort.key;
@@ -85,8 +128,8 @@ function renderBoard(){
     button.querySelector('.sort-arrow').textContent=selected?(leaderboardSort.direction===1?'↑':'↓'):'↕';
   });
   if(!data){
-    $('#leader-list').innerHTML='<div class="leader-loading">Open Leaderboards or choose a metric to load current rankings.</div>';
-    $('#leader-note').innerHTML='<span>↗</span> Profiles are fetched once and cached before the leaderboard is shown.';
+    $('#leader-list').innerHTML='<div class="leader-loading">Click Refresh API to load the latest rankings.</div>';
+    $('#leader-note').innerHTML='<span>↗</span> Click Refresh API to load the latest combined guild rankings.';
     return;
   }
   const rows=data.rows.filter(row=>String(row.name).toLocaleLowerCase().includes(query)).slice().sort((a,b)=>{
@@ -110,22 +153,29 @@ function renderBoard(){
   $('#leader-note').innerHTML=`<span>↗</span> ${note}${unavailable}`;
 }
 const wait = ms => new Promise(resolve=>setTimeout(resolve,ms));
-async function loadCombinedLeaderboard(metric){
+async function loadCombinedLeaderboard(metric,force=true){
   const cached=combinedLeaderboards[metric];
-  if(cached&&Date.now()-cached.generatedAt<15*60*1000){if(metric===board)renderBoard();return}
-  if(cached) delete combinedLeaderboards[metric];
+  if(cached&&!force){if(metric===board)renderBoard();return}
   const requestKey=`combined:${metric}`;
   if(leaderboardRequests.has(requestKey)) return;
   leaderboardRequests.add(requestKey);
   const isCurrent=()=>metric===board;
   if(isCurrent()){
-    $('#leader-note').innerHTML='<span>↗</span> Loading guild member SkyBlock profiles…';
+    updateLeaderboardRefreshControls();
+    $('#leader-note').innerHTML=cached
+      ? '<span>↗</span> Refreshing both guilds. Your saved rankings stay visible until the refresh finishes.'
+      : '<span>↗</span> Loading both guilds from Hypixel…';
+    if(!cached) $('#leader-list').innerHTML='<div class="leader-loading">Requesting member profiles…</div>';
   }
   try{
     const started=Date.now();
-    while(Date.now()-started<240000){
+    const forceFirstRequest=new Set(['fish','cod']);
+    while(Date.now()-started<720000){
       const results=await Promise.all(['fish','cod'].map(async guild=>{
-        const response=await fetch(`/api/leaderboards/${guild}/${metric}`,{cache:'no-store'});
+        const firstRequest=force&&forceFirstRequest.has(guild);
+        if(firstRequest) forceFirstRequest.delete(guild);
+        const query=firstRequest?'?refresh=1':force?'?wait=1':'';
+        const response=await fetch(`/api/leaderboards/${guild}/${metric}${query}`,{cache:'no-store'});
         return {guild,response,result:await response.json()};
       }));
       const pending=results.filter(item=>item.response.status===202);
@@ -136,45 +186,32 @@ async function loadCombinedLeaderboard(metric){
             const count=item.result.total?`${item.result.processed} of ${item.result.total}`:'loading';
             return `${item.guild==='fish'?'Tasty Fish':'Tasty Cod'} ${count}`;
           }).join(' · ');
-          $('#leader-note').innerHTML=`<span>↗</span> Loading both guilds: ${escapeHtml(progress)}. This first load can take a little while.`;
+          $('#leader-note').innerHTML=`<span>↗</span> Refreshing both guilds: ${escapeHtml(progress)}. Existing rankings stay visible.`;
         }
         await wait(1800);continue;
       }
       const failed=results.find(item=>!item.response.ok);
       if(failed) throw new Error(`${failed.guild==='fish'?'Tasty Fish':'Tasty Cod'}: ${failed.result.error||'Could not load this leaderboard.'}`);
-      const players=new Map();
-      for(const item of results){
-        const guildName=item.guild==='fish'?'Tasty Fish':'Tasty Cod';
-        for(const row of item.result.rows||[]){
-          const identity=String(row.uuid||row.name).toLowerCase();
-          const existing=players.get(identity);
-          if(!existing) players.set(identity,{...row,guild:guildName});
-          else{
-            const guilds=new Set(existing.guild.split(' · '));
-            guilds.add(guildName);
-            existing.guild=[...guilds].join(' · ');
-            if(existing.status==='api-off'&&row.status!=='api-off'){
-              existing.score=row.score;
-              delete existing.status;
-            }else if(row.status!=='api-off'&&Number(row.score)>Number(existing.score)) existing.score=row.score;
-          }
-        }
-      }
-      combinedLeaderboards[metric]={
-        rows:[...players.values()],
-        generatedAt:Math.min(...results.map(item=>item.result.generatedAt||Date.now())),
-        unavailable:results.reduce((sum,item)=>sum+(Number(item.result.unavailable)||0),0)
-      };
+      combinedLeaderboards[metric]=mergeLeaderboardResults(results);
+      writeStoredData('tasty-guilds-leaderboards-v1',combinedLeaderboards);
       if(isCurrent()) renderBoard();
       return;
     }
-    throw new Error('This leaderboard is taking longer than expected. Try again in a minute.');
+    throw new Error('This refresh is taking longer than expected. Your saved rankings are still available.');
   }catch(error){
     if(isCurrent()){
-      $('#leader-list').innerHTML='<div class="leader-loading">Live rankings could not be loaded.</div>';
-      $('#leader-note').innerHTML=`<span>!</span> ${escapeHtml(error.message)}`;
+      if(combinedLeaderboards[metric]){
+        renderBoard();
+        $('#leader-note').innerHTML=`<span>!</span> Refresh failed; showing saved data from ${escapeHtml(formatRefreshTime(combinedLeaderboards[metric].generatedAt))}. ${escapeHtml(error.message)}`;
+      }else{
+        $('#leader-list').innerHTML='<div class="leader-loading">Live rankings could not be loaded.</div>';
+        $('#leader-note').innerHTML=`<span>!</span> ${escapeHtml(error.message)}`;
+      }
     }
-  }finally{leaderboardRequests.delete(requestKey)}
+  }finally{
+    leaderboardRequests.delete(requestKey);
+    if(isCurrent()) updateLeaderboardRefreshControls();
+  }
 }
 function renderChat(){
   const data=guildData[currentGuild];
@@ -182,23 +219,63 @@ function renderChat(){
   $('#chat-messages').innerHTML=data.chat.map(m=>`<div class="chat-message"><span class="chat-time">${m[0]}</span><div><div class="chat-user ${m[3]}">${m[1]}</div><div class="chat-text">${m[2]}</div></div></div>`).join('');
 }
 async function loadGuildRoster(g){
-  if(liveGuildData[g]) return;
-  if(currentGuild===g){$('#guild-data-message').textContent='Refreshing the guild roster from Hypixel.';}
+  if(guildRosterRequests.has(g)) return;
+  guildRosterRequests.add(g);
+  if(currentGuild===g){updateGuildRefreshControls();$('#guild-data-message').textContent='Refreshing guild roster from Hypixel. Saved members remain visible.';}
   try{
-    const response=await fetch(`/api/guilds/${g}`,{cache:'no-store'});
+    const response=await fetch(`/api/guilds/${g}?refresh=1`,{cache:'no-store'});
     const result=await response.json();
     if(!response.ok) throw new Error(result.error||'The live guild roster is unavailable.');
-    liveGuildData[g]={name:result.guild,count:result.memberCount,members:result.members.map(member=>[member.name,member.rank,'member','',member.uuid])};
+    liveGuildData[g]={name:result.guild,count:result.memberCount,updatedAt:Date.now(),members:result.members.map(member=>[member.name,member.rank,'member','',member.uuid])};
+    writeStoredData('tasty-guilds-rosters-v1',liveGuildData);
     if(currentGuild===g){renderGuildPageMembers();}
   }catch(error){
-    if(currentGuild===g){$('#guild-data-message').textContent='Live roster unavailable. Check the Railway API key variable for this guild and the deployment.';}
+    if(currentGuild===g){$('#guild-data-message').textContent=liveGuildData[g]?`Refresh failed; keeping saved roster from ${formatRefreshTime(liveGuildData[g].updatedAt)}. ${error.message}`:`Could not load the roster. ${error.message}`;}
+  }finally{
+    guildRosterRequests.delete(g);
+    if(currentGuild===g) updateGuildRefreshControls();
   }
 }
-function setGuild(g){currentGuild=g;expanded=false;document.querySelectorAll('.switch').forEach(b=>b.classList.toggle('active',b.dataset.guild===g));document.querySelectorAll('.roster-guild-button').forEach(b=>b.classList.toggle('active',b.dataset.selectGuild===g));renderMembers();renderGuildPageMembers();renderBoard();renderChat();loadGuildRoster(g)}
+async function loadSavedApiData(){
+  try{
+    const response=await fetch('/api/cached-data',{cache:'no-store'});
+    if(!response.ok) return;
+    const saved=await response.json();
+    let changed=false;
+    for(const guild of ['fish','cod']){
+      const cached=saved.guilds?.[guild];
+      if(!cached||Number(cached.updatedAt)<=Number(liveGuildData[guild]?.updatedAt||0)) continue;
+      liveGuildData[guild]={name:cached.guild,count:cached.memberCount,updatedAt:cached.updatedAt,members:cached.members.map(member=>[member.name,member.rank,'member','',member.uuid])};
+      changed=true;
+    }
+    for(const metric of ['level','networth']){
+      const guildResults=saved.leaderboards?.[metric]||{};
+      const fish=guildResults.fish;
+      const cod=guildResults.cod;
+      if(!fish||!cod) continue;
+      const generatedAt=Math.min(Number(fish.savedAt),Number(cod.savedAt));
+      if(generatedAt<=Number(combinedLeaderboards[metric]?.generatedAt||0)) continue;
+      combinedLeaderboards[metric]=mergeLeaderboardResults([
+        {guild:'fish',result:fish.data},
+        {guild:'cod',result:cod.data}
+      ],generatedAt);
+      changed=true;
+    }
+    if(changed){
+      writeStoredData('tasty-guilds-rosters-v1',liveGuildData);
+      writeStoredData('tasty-guilds-leaderboards-v1',combinedLeaderboards);
+      renderGuildPageMembers();
+      renderBoard();
+    }
+  }catch{/* keep local saved data if the cache endpoint is temporarily unavailable */}
+}
+function setGuild(g){currentGuild=g;expanded=false;document.querySelectorAll('.switch').forEach(b=>b.classList.toggle('active',b.dataset.guild===g));document.querySelectorAll('.roster-guild-button').forEach(b=>b.classList.toggle('active',b.dataset.selectGuild===g));renderMembers();renderGuildPageMembers();renderBoard();renderChat()}
 document.querySelectorAll('.switch').forEach(b=>b.addEventListener('click',()=>setGuild(b.dataset.guild)));
 document.querySelectorAll('.roster-guild-button').forEach(b=>b.addEventListener('click',()=>setGuild(b.dataset.selectGuild)));
 document.querySelectorAll('.guild-card').forEach(c=>c.addEventListener('click',()=>setGuild(c.dataset.guild)));
-document.querySelectorAll('.leader-tab').forEach(b=>b.addEventListener('click',()=>{board=b.dataset.board;leaderboardSort={key:'score',direction:-1};document.querySelectorAll('.leader-tab').forEach(t=>t.classList.toggle('active',t===b));renderBoard();loadCombinedLeaderboard(board)}));
+document.querySelectorAll('.leader-tab').forEach(b=>b.addEventListener('click',()=>{board=b.dataset.board;leaderboardSort={key:'score',direction:-1};document.querySelectorAll('.leader-tab').forEach(t=>t.classList.toggle('active',t===b));renderBoard()}));
+$('#leaderboard-refresh').addEventListener('click',()=>{updateHypixelStatus();loadCombinedLeaderboard(board,true)});
+$('#guild-refresh').addEventListener('click',()=>{updateHypixelStatus();loadGuildRoster(currentGuild)});
 $('#member-search').addEventListener('input',renderMembers);
 $('#guild-member-search').addEventListener('input',renderGuildPageMembers);
 $('#leaderboard-search').addEventListener('input',renderBoard);
@@ -226,7 +303,6 @@ function showPage(page){
   document.querySelectorAll('.topbar nav a').forEach(link=>link.classList.toggle('nav-active',link.hash==='#'+(page==='leaderboards'?'leaderboards':page==='guild-chat'?'guild-chat':'guilds')));
   if(home) document.querySelectorAll('.topbar nav a').forEach(link=>link.classList.remove('nav-active'));
   window.scrollTo({top:0,behavior:'smooth'});
-  if(page==='leaderboards') loadCombinedLeaderboard(board);
 }
 document.querySelectorAll('.topbar nav a').forEach(link=>link.addEventListener('click',event=>{event.preventDefault();const page=link.hash.slice(1);history.pushState({page},'',`#${page}`);showPage(page)}));
 document.querySelector('.brand').addEventListener('click',event=>{event.preventDefault();history.pushState({page:'home'},'','#home');showPage('home')});
@@ -243,13 +319,27 @@ async function updateHypixelStatus(){
     badge.classList.remove('status-good','status-warn','status-bad','status-unknown');
     badge.classList.add(indicator==='none'?'status-good':['minor','maintenance'].includes(indicator)?'status-warn':['major','critical'].includes(indicator)?'status-bad':'status-unknown');
     badge.title=data.status?.description||'Current status from Hypixel’s official status page';
+    saveHypixelStatus(badge);
   }catch(error){
     badge.querySelector('span').textContent='VIEW HYPIXEL STATUS';
     badge.classList.remove('status-good','status-warn','status-bad');badge.classList.add('status-unknown');
     badge.title='Could not load live status. Open Hypixel’s official status page.';
+    saveHypixelStatus(badge);
   }
 }
-updateHypixelStatus();setInterval(updateHypixelStatus,60000);
+function saveHypixelStatus(badge){
+  const classes=['status-good','status-warn','status-bad','status-unknown'];
+  writeStoredData('tasty-hypixel-status-v1',{label:badge.querySelector('span').textContent,statusClass:classes.find(name=>badge.classList.contains(name))||'status-unknown',title:badge.title});
+}
+function restoreHypixelStatus(){
+  const badge=document.querySelector('#hypixel-status');
+  const saved=readStoredData('tasty-hypixel-status-v1');
+  badge.querySelector('span').textContent=saved.label||'STATUS NOT CHECKED';
+  badge.classList.remove('status-good','status-warn','status-bad','status-unknown');
+  badge.classList.add(saved.statusClass||'status-unknown');
+  if(saved.title) badge.title=saved.title;
+}
 renderMembers();renderGuildPageMembers();renderBoard();renderChat();
 showPage(location.hash.slice(1)||'home');
-loadGuildRoster(currentGuild);
+loadSavedApiData();
+restoreHypixelStatus();
