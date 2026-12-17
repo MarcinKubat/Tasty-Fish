@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0b0c12" />
+  <title>Tasty Guilds — Hypixel SkyBlock</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <a class="brand" href="#top" aria-label="Tasty Guilds home"><span class="brand-mark">T</span><span>TASTY<span class="brand-soft">.GG</span></span></a>
+      <nav><a class="nav-active" href="#guilds">Guilds</a><a href="#rankings">Leaderboards</a><a href="#chat">Guild chat</a></nav>
+      <div class="server-state"><i></i><span>HYPIXEL NETWORK</span></div>
+      <button class="menu-button" aria-label="Open menu">☰</button>
+    </header>
+
+    <main id="top">
+      <section class="hero">
+        <div class="hero-copy"><div class="eyebrow"><span class="eyebrow-line"></span> HYPIXEL SKYBLOCK COMMUNITY</div>
+          <h1>Good people.<br><span>Great fish.</span></h1>
+          <p>Two guilds, one community. Keep up with the crew, see who’s climbing the boards, and catch the latest guild chat.</p>
+          <a class="hero-link" href="#guilds">Explore the guilds <span>↘</span></a>
+        </div>
+        <div class="hero-art" aria-label="Pixel art fish illustration"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="fish-glow"></div><div class="pixel-fish"><span class="fish-eye"></span><span class="fish-fin"></span></div><div class="art-label label-top">EST. IN SKYBLOCK</div><div class="art-label label-bottom">CAUGHT ONLINE <b>●</b></div><span class="spark spark-a">✳</span><span class="spark spark-b">✦</span></div>
+        <div class="hero-foot"><span>SCROLL TO EXPLORE</span><span class="scroll-line"></span><span>01 — 03</span></div>
+      </section>
+
+      <section class="section guild-section" id="guilds">
+        <div class="section-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> FIND YOUR SCHOOL</div><h2>Pick your <em>shoal.</em></h2></div><p>Different waters, same fishy energy.<br>Choose a guild to meet the crew.</p></div>
+        <div class="guild-grid">
+          <article class="guild-card fish-card selected" data-guild="fish"><div class="card-top"><span class="guild-icon">〰</span><span class="card-arrow">↗</span></div><div class="guild-symbol fish-symbol">✳</div><div class="guild-meta">MAIN GUILD <span>01 / 02</span></div><h3>Tasty Fish</h3><p>Big catches. Bigger community.</p><div class="card-bottom"><span><b>●</b> <span class="member-num">128</span> MEMBERS</span><button class="view-guild">VIEW GUILD <span>→</span></button></div></article>
+          <article class="guild-card cod-card" data-guild="cod"><div class="card-top"><span class="guild-icon">〰</span><span class="card-arrow">↗</span></div><div class="guild-symbol cod-symbol">◈</div><div class="guild-meta">SISTER GUILD <span>02 / 02</span></div><h3>Tasty Cod</h3><p>Same flavor. New school.</p><div class="card-bottom"><span><b>●</b> <span class="member-num">74</span> MEMBERS</span><button class="view-guild">VIEW GUILD <span>→</span></button></div></article>
+        </div>
+      </section>
+
+      <section class="section community-section" id="rankings">
+        <div class="section-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> THE COMMUNITY</div><h2>Fresh from the <em>pond.</em></h2></div><div class="guild-switch"><button class="switch active" data-guild="fish">TASTY FISH</button><button class="switch" data-guild="cod">TASTY COD</button></div></div>
+        <div class="community-grid">
+          <section class="panel roster-panel"><div class="panel-head"><div><span class="panel-kicker">THE CREW</span><h3>Member list</h3></div><span class="sample-tag">SAMPLE DATA</span></div><div class="roster-tools"><span><i class="online-dot"></i> <b id="online-count">18</b> online</span><label class="search"><span>⌕</span><input id="member-search" placeholder="Find a member" aria-label="Find a member"></label></div><div class="member-list" id="member-list"></div><button class="panel-footer" id="show-members">SHOW ALL MEMBERS <span>↓</span></button></section>
+          <section class="panel leaderboard-panel"><div class="panel-head"><div><span class="panel-kicker">THE TOP CATCH</span><h3>Leaderboards</h3></div><span class="sample-tag">SAMPLE DATA</span></div><div class="leader-tabs" role="tablist"><button class="leader-tab active" data-board="skill">SKILL AVG</button><button class="leader-tab" data-board="slayer">SLAYER XP</button><button class="leader-tab" data-board="networth">NETWORTH</button></div><div class="leader-list" id="leader-list"></div><div class="leader-note"><span>↗</span> Rankings will update from Hypixel data once connected.</div><a class="panel-footer footer-link" href="#chat">VISIT THE GUILD CHAT <span>→</span></a></section>
+        </div>
+      </section>
+
+      <section class="chat-section" id="chat"><div class="chat-intro"><div class="eyebrow"><span class="eyebrow-line"></span> STRAIGHT FROM SKYBLOCK</div><h2>Word on<br>the <em>water.</em></h2><p>What the guild is chatting about, right now.</p><div class="chat-badge"><span>◉</span> IN-GAME GUILD CHAT</div></div><div class="chat-window"><div class="chat-head"><div><span class="chat-live"><i></i> LIVE FEED</span><h3 id="chat-guild-title">Tasty Fish <span>Guild Chat</span></h3></div><button class="chat-options" aria-label="Chat options">···</button></div><div class="chat-messages" id="chat-messages"></div><div class="chat-foot"><span>↳</span><span>READ ONLY · CONNECTED TO IN-GAME CHAT</span><span class="feed-pulse">●</span></div></div></section>
+
+      <section class="join-strip"><div><div class="eyebrow"><span class="eyebrow-line"></span> READY TO CAST A LINE?</div><h2>Your next adventure<br>starts <em>here.</em></h2></div><div class="join-right"><p>Interested in joining? Find us in Hypixel SkyBlock and say hi. We’re always happy to meet a new fish.</p><a href="#guilds" class="join-button">MEET THE GUILDS <span>↗</span></a></div><div class="strip-fish">✳</div></section>
+    </main>
+    <footer><a class="brand" href="#top"><span class="brand-mark">T</span><span>TASTY<span class="brand-soft">.GG</span></span></a><span>MADE FOR THE TASTY GUILDS <b>✳</b></span><a href="#top">BACK TO TOP ↑</a></footer>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
