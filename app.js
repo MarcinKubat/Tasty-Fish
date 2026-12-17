@@ -74,6 +74,7 @@ function renderMembers(){
 }
 function renderGuildPageMembers(){
   const data=liveGuildData[currentGuild] || guildData[currentGuild];
+  document.querySelector('.guild-roster-panel').classList.toggle('cod-selected',currentGuild==='cod');
   const input=$('#guild-member-search');
   const query=input.value.toLowerCase();
   const members=data.members.filter(m=>m[0].toLowerCase().includes(query)).slice().sort((a,b)=>{

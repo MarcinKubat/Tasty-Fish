@@ -84,5 +84,11 @@
 @media(max-width:760px){.leaderboard-api-controls{width:auto}}
 .guild-roster-panel .roster-api-controls{flex-direction:column;align-items:flex-end;gap:7px}
 .server-state{font-weight:400}
+.guild-card.cod-card.selected{border-color:var(--cyan);box-shadow:inset 0 0 0 1px #70d7ef44}
+.guild-roster-panel.cod-selected{border-color:var(--cyan);box-shadow:0 0 0 1px #70d7ef33}
+.guild-roster-panel.cod-selected .guild-table-header{border-top-color:#70d7ef66;border-bottom-color:#70d7ef66}
+.guild-roster-panel.cod-selected .member-row{border-bottom-color:#70d7ef35}
+.guild-roster-panel.cod-selected .roster-guild-button.active{background:#12313c;color:var(--cyan);box-shadow:inset 0 -2px 0 var(--cyan)}
+.guild-roster-panel.cod-selected .guild-rank-badge{border-color:#70d7ef66;background:#11303a;color:var(--cyan)}
 
 
