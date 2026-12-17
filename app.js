@@ -35,6 +35,15 @@ function renderMembers(){
   document.querySelectorAll('.guild-card').forEach(card=>{card.classList.toggle('selected',card.dataset.guild===currentGuild);card.querySelector('.member-num').textContent=guildData[card.dataset.guild].count});
   $('#show-members').innerHTML=expanded?'SHOW FEWER MEMBERS <span>↑</span>':'SHOW ALL MEMBERS <span>↓</span>';
 }
+function renderGuildPageMembers(){
+  const data=guildData[currentGuild];
+  const input=$('#guild-member-search');
+  const query=input.value.toLowerCase();
+  const members=data.members.filter(m=>m[0].toLowerCase().includes(query));
+  $('#guild-page-title').textContent=`${data.name} members`;
+  $('#guild-online-count').textContent=data.online;
+  $('#guild-member-list').innerHTML=members.map(m=>`<div class="member-row"><div class="avatar ${m[3]}">${initials(m[0])}</div><div><div class="member-name">${m[0]}</div><div class="member-rank">${m[1]}</div></div><span class="member-status ${m[2]==='online'?'online':''}">${m[2]==='online'?'● ONLINE':'◌ AWAY'}</span></div>`).join('')||'<div class="member-row">No members found.</div>';
+}
 function renderBoard(){
   const rows=guildData[currentGuild].boards[board];
   $('#leader-list').innerHTML=rows.map((r,i)=>`<div class="leader-row"><span class="leader-rank">0${i+1}</span><div class="avatar ${r[3]}">${initials(r[0])}</div><span class="member-name">${r[0]}</span><span class="leader-value">${r[1]}<small>${r[2]}</small></span></div>`).join('');
@@ -44,11 +53,12 @@ function renderChat(){
   $('#chat-guild-title').innerHTML=`${data.name} <span>Guild Chat</span>`;
   $('#chat-messages').innerHTML=data.chat.map(m=>`<div class="chat-message"><span class="chat-time">${m[0]}</span><div><div class="chat-user ${m[3]}">${m[1]}</div><div class="chat-text">${m[2]}</div></div></div>`).join('');
 }
-function setGuild(g){currentGuild=g;expanded=false;document.querySelectorAll('.switch').forEach(b=>b.classList.toggle('active',b.dataset.guild===g));renderMembers();renderBoard();renderChat()}
+function setGuild(g){currentGuild=g;expanded=false;document.querySelectorAll('.switch').forEach(b=>b.classList.toggle('active',b.dataset.guild===g));renderMembers();renderGuildPageMembers();renderBoard();renderChat()}
 document.querySelectorAll('.switch').forEach(b=>b.addEventListener('click',()=>setGuild(b.dataset.guild)));
-document.querySelectorAll('.guild-card').forEach(c=>c.addEventListener('click',()=>{setGuild(c.dataset.guild);document.querySelector('#rankings').scrollIntoView({behavior:'smooth'})}));
+document.querySelectorAll('.guild-card').forEach(c=>c.addEventListener('click',()=>{setGuild(c.dataset.guild);document.querySelector('#guild-member-roster').scrollIntoView({behavior:'smooth',block:'start'})}));
 document.querySelectorAll('.leader-tab').forEach(b=>b.addEventListener('click',()=>{board=b.dataset.board;document.querySelectorAll('.leader-tab').forEach(t=>t.classList.toggle('active',t===b));renderBoard()}));
 $('#member-search').addEventListener('input',renderMembers);
+$('#guild-member-search').addEventListener('input',renderGuildPageMembers);
 $('#show-members').addEventListener('click',()=>{expanded=!expanded;renderMembers()});
 const pageSections={home:['.hero','.guild-section','.community-section','.chat-section','.join-strip'],guilds:['.guild-section','.community-section'],leaderboards:['.community-section'],'guild-chat':['.chat-section']};
 function showPage(page){
@@ -85,5 +95,5 @@ async function updateHypixelStatus(){
   }
 }
 updateHypixelStatus();setInterval(updateHypixelStatus,60000);
-renderMembers();renderBoard();renderChat();
+renderMembers();renderGuildPageMembers();renderBoard();renderChat();
 showPage(location.hash.slice(1)||'home');
