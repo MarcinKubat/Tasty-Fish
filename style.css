@@ -40,3 +40,9 @@
 .leaderboard-panel .leader-guild{color:#aab8ca;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .leader-sort-button:last-child{text-align:right}
 @media(max-width:600px){.community-section.leaderboard-only{padding-top:28px}.leader-sort-header,.leaderboard-panel .leader-row{grid-template-columns:23px 30px minmax(0,1fr) minmax(72px,.8fr) max-content}.leader-guild-heading{font-size:10px}.leaderboard-panel .leader-guild{font-size:10px}}
+.leaderboard-panel .panel-kicker{font-size:10px}
+.leaderboard-panel .panel-head h3{font-size:24px}
+.leaderboard-panel .leader-tab{font-size:10px}
+.leader-sort-header .guild-column-sort,.leaderboard-panel .leader-guild{position:relative;left:-8px;text-align:center}
+.leader-sort-header .guild-column-sort{font-size:12px}
+@media(max-width:600px){.leaderboard-panel .panel-kicker{font-size:9px}.leaderboard-panel .panel-head h3{font-size:22px}.leaderboard-panel .leader-tab{font-size:9px}.leader-sort-header .guild-column-sort,.leaderboard-panel .leader-guild{left:-5px}.leader-sort-header .guild-column-sort{font-size:10px}}

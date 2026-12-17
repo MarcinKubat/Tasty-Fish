@@ -91,6 +91,7 @@ function renderBoard(){
   }
   const rows=data.rows.filter(row=>String(row.name).toLocaleLowerCase().includes(query)).slice().sort((a,b)=>{
     if(leaderboardSort.key==='name') return String(a.name).localeCompare(String(b.name),undefined,{sensitivity:'base',numeric:true})*leaderboardSort.direction;
+    if(leaderboardSort.key==='guild') return String(a.guild).localeCompare(String(b.guild),undefined,{sensitivity:'base',numeric:true})*leaderboardSort.direction;
     return (Number(a.score)-Number(b.score))*leaderboardSort.direction;
   });
   $('#leader-list').innerHTML=rows.map((row,i)=>{
