@@ -92,14 +92,18 @@ function renderBoard(){
   const rows=data.rows.filter(row=>String(row.name).toLocaleLowerCase().includes(query)).slice().sort((a,b)=>{
     if(leaderboardSort.key==='name') return String(a.name).localeCompare(String(b.name),undefined,{sensitivity:'base',numeric:true})*leaderboardSort.direction;
     if(leaderboardSort.key==='guild') return String(a.guild).localeCompare(String(b.guild),undefined,{sensitivity:'base',numeric:true})*leaderboardSort.direction;
+    if((a.status==='api-off')!==(b.status==='api-off')) return a.status==='api-off'?1:-1;
     return (Number(a.score)-Number(b.score))*leaderboardSort.direction;
   });
+  let visibleRank=0;
   $('#leader-list').innerHTML=rows.map((row,i)=>{
     const name=escapeHtml(row.name);
     const guild=escapeHtml(row.guild||'');
-    const value=board==='level'?`${Math.floor(row.score)} LVL`:`${new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:2}).format(row.score)} coins`;
+    const apiOff=row.status==='api-off';
+    const rank=apiOff?'—':String(++visibleRank).padStart(2,'0');
+    const value=apiOff?'API OFF':board==='level'?`${Math.floor(row.score)} LVL`:`${new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:2}).format(row.score)} coins`;
     const avatar=memberAvatar([row.name,'member','member','',row.uuid]);
-    return `<div class="leader-row"><span class="leader-rank">${String(i+1).padStart(2,'0')}</span>${avatar}<span class="member-name">${name}</span><span class="leader-guild">${guild}</span><span class="leader-value">${value}<small>${board==='level'?'SkyBlock level':'networth estimate'}</small></span></div>`;
+    return `<div class="leader-row"><span class="leader-rank">${rank}</span>${avatar}<span class="member-name">${name}</span><span class="leader-guild">${guild}</span><span class="leader-value${apiOff?' api-off-value':''}">${value}<small>${apiOff?'Enable SkyBlock API data':board==='level'?'SkyBlock level':'networth estimate'}</small></span></div>`;
   }).join('')||(query?'<div class="leader-loading">No players match your search.</div>':'<div class="leader-loading">No members have the required profile data available.</div>');
   const unavailable=data.unavailable?` ${data.unavailable} member profiles were unavailable.`:'';
   const note=board==='networth'?'Estimated from each selected profile’s visible data and current market prices.':'Calculated from SkyBlock XP; 100 XP equals one level.';
@@ -149,7 +153,10 @@ async function loadCombinedLeaderboard(metric){
             const guilds=new Set(existing.guild.split(' · '));
             guilds.add(guildName);
             existing.guild=[...guilds].join(' · ');
-            if(Number(row.score)>Number(existing.score)) existing.score=row.score;
+            if(existing.status==='api-off'&&row.status!=='api-off'){
+              existing.score=row.score;
+              delete existing.status;
+            }else if(row.status!=='api-off'&&Number(row.score)>Number(existing.score)) existing.score=row.score;
           }
         }
       }

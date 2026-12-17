@@ -177,19 +177,20 @@ function memberProfileFor(profile, uuid) {
 
 async function leaderboardScore(metric, profile, uuid) {
   const memberProfile = memberProfileFor(profile, uuid);
-  if (!memberProfile) return null;
+  if (!memberProfile) return { apiOff: true };
 
   if (metric === 'level') {
     const skyBlockExperience = Number(memberProfile.leveling?.experience);
-    if (!Number.isFinite(skyBlockExperience) || skyBlockExperience < 0) return null;
-    return Math.floor(skyBlockExperience / 100);
+    if (!Number.isFinite(skyBlockExperience) || skyBlockExperience < 0) return { apiOff: true };
+    return { score: Math.floor(skyBlockExperience / 100) };
   }
 
-  const bankBalance = Number(profile.banking?.balance || 0);
-  const calculator = new ProfileNetworthCalculator(profile, undefined, bankBalance);
+  const bankBalance = Number(profile?.banking?.balance || 0);
+  const calculator = new ProfileNetworthCalculator(memberProfile, undefined, bankBalance);
   const result = await calculator.getNetworth({ onlyNetworth: true });
+  if (result?.noInventory) return { apiOff: true };
   const networth = Number(result?.networth);
-  return Number.isFinite(networth) && networth >= 0 ? networth : null;
+  return Number.isFinite(networth) && networth >= 0 ? { score: networth } : { apiOff: true };
 }
 
 async function buildLeaderboard(job, slug, metric) {
@@ -211,8 +212,8 @@ async function buildLeaderboard(job, slug, metric) {
       try {
         const profile = await getPlayerSkyBlockProfile(member.uuid, apiKey);
         const score = await leaderboardScore(metric, profile, member.uuid);
-        if (score !== null) rows.push({ name: member.name, uuid: member.uuid, score });
-        else job.unavailable += 1;
+        if (score.apiOff) rows.push({ name: member.name, uuid: member.uuid, status: 'api-off' });
+        else rows.push({ name: member.name, uuid: member.uuid, score: score.score });
       } catch (error) {
         if ([403, 429, 503].includes(error.status)) fatalError = error;
         else job.unavailable += 1;
@@ -224,7 +225,7 @@ async function buildLeaderboard(job, slug, metric) {
 
   await Promise.all(Array.from({ length: Math.min(3, guild.members.length) }, worker));
   if (fatalError) throw fatalError;
-  rows.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+  rows.sort((a, b) => Number(a.status === 'api-off') - Number(b.status === 'api-off') || Number(b.score || 0) - Number(a.score || 0) || a.name.localeCompare(b.name));
   return {
     guild: guild.guild,
     metric,

@@ -57,3 +57,4 @@
 .leaderboard-panel .leader-row>.leader-guild{grid-column:4;justify-self:stretch;width:100%;position:static;text-align:center}
 .leaderboard-panel .leader-row>.leader-value{grid-column:5}
 @media(max-width:600px){.leader-sort-header [data-leader-sort="guild"]{font-size:10px}}
+.leaderboard-panel .api-off-value{color:#ffc979}
