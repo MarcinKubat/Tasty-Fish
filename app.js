@@ -29,7 +29,7 @@ let rosterSort = { key: 'rank', direction: -1 };
 let leaderboardSort = { key: 'score', direction: -1 };
 function readStoredData(key){try{const data=JSON.parse(localStorage.getItem(key)||'{}');return data&&typeof data==='object'?data:{}}catch{return{}}}
 function writeStoredData(key,data){try{localStorage.setItem(key,JSON.stringify(data))}catch{}}
-function formatRefreshTime(timestamp){return timestamp?new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(new Date(timestamp)):'Never'}
+function formatRefreshTime(timestamp){if(!timestamp)return'Never';const date=new Date(timestamp);const day=String(date.getDate()).padStart(2,'0');const month=String(date.getMonth()+1).padStart(2,'0');const year=date.getFullYear();const hours=String(date.getHours()).padStart(2,'0');const minutes=String(date.getMinutes()).padStart(2,'0');return`${day}.${month}.${year} ${hours}:${minutes}`}
 function mergeLeaderboardResults(results,generatedAt=Date.now()){
   const players=new Map();
   for(const item of results){
