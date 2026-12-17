@@ -69,6 +69,8 @@
 .leaderboard-api-controls>span,.roster-api-controls>span{color:#929fb2;font:10px var(--mono)}
 .guild-roster-panel .roster-tools{flex-wrap:wrap;gap:12px}
 @media(max-width:760px){.leaderboard-tools{align-items:flex-start;flex-direction:column}.leaderboard-api-controls{justify-content:space-between;width:100%}.guild-roster-panel .roster-api-controls{justify-content:space-between;width:100%}}
+.leaderboard-panel .leader-tab{font-size:13px;padding-bottom:14px}
+@media(max-width:600px){.leaderboard-panel .leader-tab{font-size:11px}}
 .guild-roster-panel .roster-tools{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;align-items:start;justify-items:start;column-gap:18px;row-gap:12px}
 .guild-roster-panel .roster-tools>span{grid-column:1;grid-row:1}
 .guild-roster-panel .roster-tools>.search{grid-column:1;grid-row:2;justify-self:start;margin:0}
