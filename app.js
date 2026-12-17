@@ -73,7 +73,8 @@ function renderMembers(){
   $('#show-members').innerHTML=expanded?'SHOW FEWER MEMBERS <span>↑</span>':'SHOW ALL MEMBERS <span>↓</span>';
 }
 function renderGuildPageMembers(){
-  const data=liveGuildData[currentGuild] || guildData[currentGuild];
+  const live=Boolean(liveGuildData[currentGuild]);
+  const data=liveGuildData[currentGuild] || {...guildData[currentGuild],members:[]};
   document.querySelector('.guild-roster-panel').classList.toggle('cod-selected',currentGuild==='cod');
   const input=$('#guild-member-search');
   const query=input.value.toLowerCase();
@@ -88,7 +89,6 @@ function renderGuildPageMembers(){
   });
   $('#guild-page-title').textContent=`${data.name} members`;
   document.querySelectorAll('.guild-card').forEach(card=>{const selectedData=liveGuildData[card.dataset.guild]||guildData[card.dataset.guild];card.querySelector('.member-num').textContent=selectedData.count});
-  const live=Boolean(liveGuildData[currentGuild]);
   const count=$('#guild-online-count').parentElement;
   count.innerHTML=live?`<b id="guild-online-count">${data.count}</b> MEMBERS`:`<i class="online-dot"></i><b id="guild-online-count">${data.online}</b> online`;
   $('#guild-data-message').textContent=live?'Guild roster from Hypixel.':'Preview roster. Click Refresh API to load live members.';
@@ -97,7 +97,7 @@ function renderGuildPageMembers(){
     button.setAttribute('aria-sort',selected?(rosterSort.direction===1?'ascending':'descending'):'none');
     button.querySelector('.sort-arrow').textContent=selected?(rosterSort.direction===1?'↑':'↓'):'↕';
   });
-  $('#guild-member-list').innerHTML=members.map(m=>`<div class="member-row">${memberAvatar(m)}<div class="guild-player-name">${escapeHtml(m[0])}</div><span class="guild-rank-badge">${escapeHtml(m[1])}</span></div>`).join('')||'<div class="member-row">No members found.</div>';
+  $('#guild-member-list').innerHTML=live?(members.map(m=>`<div class="member-row">${memberAvatar(m)}<div class="guild-player-name">${escapeHtml(m[0])}</div><span class="guild-rank-badge">${escapeHtml(m[1])}</span></div>`).join('')||'<div class="member-row">No members found.</div>'):'';
   updateGuildRefreshControls();
 }
 function updateGuildRefreshControls(){
