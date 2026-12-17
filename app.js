@@ -74,8 +74,8 @@ function renderMembers(){
     ?`<div class="member-row">${memberAvatar(m)}<div><div class="member-name">${escapeHtml(m[0])}</div><div class="member-rank">${escapeHtml(m[1])}</div></div></div>`
     :`<div class="member-row"><div class="avatar ${m[3]}">${initials(m[0])}</div><div><div class="member-name">${m[0]}</div><div class="member-rank">${m[1]}</div></div><span class="member-status ${m[2]==='online'?'online':''}">${m[2]==='online'?'● ONLINE':'◌ AWAY'}</span></div>`
   ).join('')||'<div class="member-row">No members found.</div>';
-  const count=$('#online-count').parentElement;
-  count.innerHTML=live?`${data.count} MEMBERS`:`<i class="online-dot"></i> <b id="online-count">${data.online}</b> online`;
+  const count=$('.roster-panel .roster-tools>span');
+  if(count) count.innerHTML=live?`${data.count} MEMBERS`:`<i class="online-dot"></i> <b id="online-count">${data.online}</b> online`;
   const sampleTag=$('.roster-panel .sample-tag');
   if(sampleTag) sampleTag.textContent=live?'LIVE ROSTER':'SAMPLE DATA';
   document.querySelectorAll('.guild-card').forEach(card=>{card.classList.toggle('selected',card.dataset.guild===currentGuild);card.querySelector('.member-num').textContent=(liveGuildData[card.dataset.guild]||guildData[card.dataset.guild]).count});
