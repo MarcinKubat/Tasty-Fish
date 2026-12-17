@@ -2,14 +2,21 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readFile, stat } from 'node:fs/promises';
+import { ProfileNetworthCalculator } from 'skyhelper-networth';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const port = Number(process.env.PORT || 3000);
 const guildNames = { fish: 'Tasty Fish', cod: 'Tasty Cod' };
 const cache = new Map();
 const nameCache = new Map();
+const profileCache = new Map();
+const leaderboardCache = new Map();
+const leaderboardJobs = new Map();
+const apiPauseUntil = new Map();
 const cacheDurationMs = 5 * 60 * 1000;
 const nameCacheDurationMs = 24 * 60 * 60 * 1000;
+const profileCacheDurationMs = 60 * 60 * 1000;
+const leaderboardCacheDurationMs = 15 * 60 * 1000;
 const mimeTypes = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -71,12 +78,18 @@ async function resolveNames(members, apiKey) {
   await Promise.all(workers);
 }
 
+function apiKeyFor(slug) {
+  return slug === 'cod'
+    ? process.env.HYPIXEL_API_KEY_COD
+    : (process.env.HYPIXEL_API_KEY_FISH || process.env.HYPIXEL_API_KEY);
+}
+
 async function getGuild(slug) {
   const cached = cache.get(slug);
   if (cached && Date.now() - cached.savedAt < cacheDurationMs) return cached.data;
 
   const keyVariable = slug === 'cod' ? 'HYPIXEL_API_KEY_COD' : 'HYPIXEL_API_KEY_FISH';
-  const apiKey = slug === 'cod' ? process.env.HYPIXEL_API_KEY_COD : (process.env.HYPIXEL_API_KEY_FISH || process.env.HYPIXEL_API_KEY);
+  const apiKey = apiKeyFor(slug);
   if (!apiKey) {
     const error = new Error(`Railway variable ${keyVariable} is not set.`);
     error.status = 503;
@@ -117,6 +130,141 @@ async function getGuild(slug) {
   return data;
 }
 
+async function getPlayerSkyBlockProfile(uuid, apiKey) {
+  const cleanUuid = String(uuid || '').replace(/-/g, '');
+  const cached = profileCache.get(cleanUuid);
+  if (cached && Date.now() - cached.savedAt < profileCacheDurationMs) return cached.profile;
+
+  const url = new URL('https://api.hypixel.net/v2/skyblock/profiles');
+  url.searchParams.set('uuid', cleanUuid);
+  const pauseUntil = apiPauseUntil.get(apiKey) || 0;
+  if (pauseUntil > Date.now()) await new Promise(resolve => setTimeout(resolve, pauseUntil - Date.now()));
+  const response = await fetch(url, { headers: { 'API-Key': apiKey }, signal: AbortSignal.timeout(12000) });
+  const remaining = Number(response.headers.get('RateLimit-Remaining'));
+  const resetSeconds = Number(response.headers.get('RateLimit-Reset'));
+  if (remaining === 0) apiPauseUntil.set(apiKey, Date.now() + (Number.isFinite(resetSeconds) && resetSeconds > 0 ? resetSeconds : 60) * 1000);
+  if (response.status === 429) {
+    const error = new Error('Hypixel API rate limit reached while loading player profiles. Wait for the key limit to reset, then try again.');
+    error.status = 429;
+    throw error;
+  }
+  if (response.status === 403) {
+    const error = new Error('Hypixel rejected this guild’s API key.');
+    error.status = 403;
+    throw error;
+  }
+  let result;
+  try { result = await response.json(); }
+  catch { result = {}; }
+  if (!response.ok || !result.success) {
+    const error = new Error('Hypixel could not return a SkyBlock profile.');
+    error.status = response.status || 502;
+    throw error;
+  }
+  const profiles = Array.isArray(result.profiles) ? result.profiles : [];
+  const profile = profiles.find(candidate => candidate.selected) || profiles[0] || null;
+  profileCache.set(cleanUuid, { profile, savedAt: Date.now() });
+  return profile;
+}
+
+function memberProfileFor(profile, uuid) {
+  const members = profile?.members || {};
+  if (members[uuid]) return members[uuid];
+  const cleanUuid = String(uuid || '').replace(/-/g, '').toLowerCase();
+  const memberKey = Object.keys(members).find(key => key.replace(/-/g, '').toLowerCase() === cleanUuid);
+  return memberKey ? members[memberKey] : null;
+}
+
+async function leaderboardScore(metric, profile, uuid) {
+  const memberProfile = memberProfileFor(profile, uuid);
+  if (!memberProfile) return null;
+
+  if (metric === 'level') {
+    const skyBlockExperience = Number(memberProfile.leveling?.experience);
+    if (!Number.isFinite(skyBlockExperience) || skyBlockExperience < 0) return null;
+    return Math.floor(skyBlockExperience / 100);
+  }
+
+  const bankBalance = Number(profile.banking?.balance || 0);
+  const calculator = new ProfileNetworthCalculator(profile, undefined, bankBalance);
+  const result = await calculator.getNetworth({ onlyNetworth: true });
+  const networth = Number(result?.networth);
+  return Number.isFinite(networth) && networth >= 0 ? networth : null;
+}
+
+async function buildLeaderboard(job, slug, metric) {
+  const apiKey = apiKeyFor(slug);
+  if (!apiKey) {
+    const error = new Error(`Railway variable ${slug === 'cod' ? 'HYPIXEL_API_KEY_COD' : 'HYPIXEL_API_KEY_FISH'} is not set.`);
+    error.status = 503;
+    throw error;
+  }
+  const guild = await getGuild(slug);
+  job.total = guild.members.length;
+  const rows = [];
+  let next = 0;
+  let fatalError = null;
+
+  const worker = async () => {
+    while (next < guild.members.length && !fatalError) {
+      const member = guild.members[next++];
+      try {
+        const profile = await getPlayerSkyBlockProfile(member.uuid, apiKey);
+        const score = await leaderboardScore(metric, profile, member.uuid);
+        if (score !== null) rows.push({ name: member.name, uuid: member.uuid, score });
+        else job.unavailable += 1;
+      } catch (error) {
+        if ([403, 429, 503].includes(error.status)) fatalError = error;
+        else job.unavailable += 1;
+      } finally {
+        job.processed += 1;
+      }
+    }
+  };
+
+  await Promise.all(Array.from({ length: Math.min(3, guild.members.length) }, worker));
+  if (fatalError) throw fatalError;
+  rows.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+  return {
+    guild: guild.guild,
+    metric,
+    generatedAt: Date.now(),
+    totalMembers: guild.members.length,
+    unavailable: job.unavailable,
+    rows
+  };
+}
+
+function requestLeaderboard(slug, metric) {
+  const cacheKey = `${slug}:${metric}`;
+  const cached = leaderboardCache.get(cacheKey);
+  if (cached && Date.now() - cached.savedAt < leaderboardCacheDurationMs) {
+    return { status: 'ready', data: cached.data };
+  }
+
+  let job = leaderboardJobs.get(cacheKey);
+  if (job?.status === 'error' && Date.now() - job.finishedAt > 30000) {
+    leaderboardJobs.delete(cacheKey);
+    job = null;
+  }
+  if (!job) {
+    job = { status: 'loading', startedAt: Date.now(), processed: 0, total: 0, unavailable: 0 };
+    leaderboardJobs.set(cacheKey, job);
+    buildLeaderboard(job, slug, metric).then(data => {
+      job.status = 'ready';
+      job.data = data;
+      job.finishedAt = Date.now();
+      leaderboardCache.set(cacheKey, { data, savedAt: Date.now() });
+    }).catch(error => {
+      job.status = 'error';
+      job.error = error.message || 'Could not load the leaderboard.';
+      job.errorStatus = error.status || 502;
+      job.finishedAt = Date.now();
+    });
+  }
+  return job.status === 'ready' ? { status: 'ready', data: job.data } : job;
+}
+
 async function serveStatic(req, res, pathname) {
   let decoded;
   try { decoded = decodeURIComponent(pathname); }
@@ -143,6 +291,14 @@ async function serveStatic(req, res, pathname) {
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+  const leaderboardMatch = url.pathname.match(/^\/api\/leaderboards\/(fish|cod)\/(level|networth)$/);
+  if (req.method === 'GET' && leaderboardMatch) {
+    const result = requestLeaderboard(leaderboardMatch[1], leaderboardMatch[2]);
+    if (result.status === 'ready') sendJson(res, 200, result.data);
+    else if (result.status === 'error') sendJson(res, result.errorStatus || 502, { error: result.error });
+    else sendJson(res, 202, { status: 'loading', processed: result.processed, total: result.total });
+    return;
+  }
   const match = url.pathname.match(/^\/api\/guilds\/(fish|cod)$/);
   if (req.method === 'GET' && match) {
     try { sendJson(res, 200, await getGuild(match[1])); }
