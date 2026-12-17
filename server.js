@@ -29,30 +29,43 @@ function sendJson(res, status, data) {
   res.end(JSON.stringify(data));
 }
 
-async function resolveMemberName(member) {
-  if (member.name && member.name !== member.uuid) return member.name;
+async function resolveMemberName(member, apiKey) {
+  if (member.name && !/^[a-f\d-]{32,36}$/i.test(member.name)) return member.name;
   const uuid = String(member.uuid || '').replace(/-/g, '');
-  if (!/^[a-f\d]{32}$/i.test(uuid)) return member.name || member.uuid || 'Unknown player';
+  if (!/^[a-f\d]{32}$/i.test(uuid)) return 'Name unavailable';
   const cached = nameCache.get(uuid);
   if (cached && Date.now() - cached.savedAt < nameCacheDurationMs) return cached.name;
   try {
     const response = await fetch(`https://sessionserver.mojang.com/session/minecraft/profile/${uuid}`, { signal: AbortSignal.timeout(6000) });
-    if (!response.ok) return member.name || member.uuid;
-    const profile = await response.json();
-    if (profile.name) {
-      nameCache.set(uuid, { name: profile.name, savedAt: Date.now() });
-      return profile.name;
+    if (response.ok) {
+      const profile = await response.json();
+      if (profile.name) {
+        nameCache.set(uuid, { name: profile.name, savedAt: Date.now() });
+        return profile.name;
+      }
     }
-  } catch { /* use the name or UUID returned by Hypixel when Mojang lookup is unavailable */ }
-  return member.name || member.uuid;
+  } catch { /* try Hypixel as the fallback name source */ }
+  try {
+    const url = new URL('https://api.hypixel.net/v2/player');
+    url.searchParams.set('uuid', uuid);
+    const response = await fetch(url, { headers: { 'API-Key': apiKey }, signal: AbortSignal.timeout(6000) });
+    if (response.ok) {
+      const player = await response.json();
+      if (player.success && player.player?.displayname) {
+        nameCache.set(uuid, { name: player.player.displayname, savedAt: Date.now() });
+        return player.player.displayname;
+      }
+    }
+  } catch { /* do not fail the guild response if an individual profile cannot be resolved */ }
+  return 'Name unavailable';
 }
 
-async function resolveNames(members) {
+async function resolveNames(members, apiKey) {
   let next = 0;
   const workers = Array.from({ length: Math.min(8, members.length) }, async () => {
     while (next < members.length) {
       const index = next++;
-      members[index].name = await resolveMemberName(members[index]);
+      members[index].name = await resolveMemberName(members[index], apiKey);
     }
   });
   await Promise.all(workers);
@@ -93,7 +106,7 @@ async function getGuild(slug) {
     uuid: member.uuid,
     joined: member.joined || null
   })) : [];
-  await resolveNames(members);
+  await resolveNames(members, apiKey);
   const data = {
     guild: result.guild.name || guildNames[slug],
     memberCount: members.length,

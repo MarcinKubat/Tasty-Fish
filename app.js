@@ -32,8 +32,9 @@ const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&
 function memberAvatar(member){
   const uuid=String(member[4]||'').replace(/[^a-f\d-]/gi,'');
   if(!uuid) return `<div class="avatar ${member[3]}">${escapeHtml(initials(member[0]))}</div>`;
-  const imageUrl=`https://crafatar.com/avatars/${encodeURIComponent(uuid)}?size=64&overlay`;
-  return `<div class="avatar skin-avatar"><img src="${imageUrl}" alt="${escapeHtml(member[0])} Minecraft skin" loading="lazy" onerror="this.remove()"></div>`;
+  const imageUrl=`https://mc-heads.net/avatar/${encodeURIComponent(uuid)}/64.png`;
+  const fallbackUrl=`https://crafatar.com/avatars/${encodeURIComponent(uuid)}?size=64&overlay`;
+  return `<div class="avatar skin-avatar"><img src="${imageUrl}" data-fallback="${fallbackUrl}" alt="${escapeHtml(member[0])} Minecraft skin" loading="lazy" onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;this.dataset.fallback=''}else{this.remove()}"></div>`;
 }
 function renderMembers(){
   const data = guildData[currentGuild]; const query = $('#member-search').value.toLowerCase();
@@ -53,9 +54,8 @@ function renderGuildPageMembers(){
   const live=Boolean(liveGuildData[currentGuild]);
   const count=$('#guild-online-count').parentElement;
   count.innerHTML=live?`<b id="guild-online-count">${data.count}</b> MEMBERS`:`<i class="online-dot"></i><b id="guild-online-count">${data.online}</b> online`;
-  $('#guild-data-label').textContent=live?'LIVE HYPIXEL':'SAMPLE PREVIEW';
   $('#guild-data-message').textContent=live?'Live guild roster from Hypixel.':'Preview names until the Hypixel key is connected.';
-  $('#guild-member-list').innerHTML=members.map(m=>`<div class="member-row">${memberAvatar(m)}<div><div class="member-name">${escapeHtml(m[0])}</div><div class="member-rank">${escapeHtml(m[1])}</div></div><span class="member-status ${m[2]==='online'?'online':''}">${m[2]==='member'?'MEMBER':m[2]==='online'?'● ONLINE':'◌ AWAY'}</span></div>`).join('')||'<div class="member-row">No members found.</div>';
+  $('#guild-member-list').innerHTML=members.map(m=>`<div class="member-row">${memberAvatar(m)}<div class="guild-player-name">${escapeHtml(m[0])}</div><span class="guild-rank-badge">${escapeHtml(m[1])}</span></div>`).join('')||'<div class="member-row">No members found.</div>';
 }
 function renderBoard(){
   const rows=guildData[currentGuild].boards[board];
@@ -68,7 +68,7 @@ function renderChat(){
 }
 async function loadGuildRoster(g){
   if(liveGuildData[g]) return;
-  if(currentGuild===g){$('#guild-data-label').textContent='CONNECTING...';$('#guild-data-message').textContent='Fetching the guild roster from Hypixel.';}
+  if(currentGuild===g){$('#guild-data-message').textContent='Refreshing the guild roster from Hypixel.';}
   try{
     const response=await fetch(`/api/guilds/${g}`,{cache:'no-store'});
     const result=await response.json();
@@ -76,7 +76,7 @@ async function loadGuildRoster(g){
     liveGuildData[g]={name:result.guild,count:result.memberCount,members:result.members.map(member=>[member.name,member.rank,'member','',member.uuid])};
     if(currentGuild===g){renderGuildPageMembers();}
   }catch(error){
-    if(currentGuild===g){$('#guild-data-label').textContent='SAMPLE PREVIEW';$('#guild-data-message').textContent='Live roster unavailable. Check the Railway HYPIXEL_API_KEY secret and deployment.';}
+    if(currentGuild===g){$('#guild-data-message').textContent='Live roster unavailable. Check the Railway HYPIXEL_API_KEY secret and deployment.';}
   }
 }
 function setGuild(g){currentGuild=g;expanded=false;document.querySelectorAll('.switch').forEach(b=>b.classList.toggle('active',b.dataset.guild===g));document.querySelectorAll('.roster-guild-button').forEach(b=>b.classList.toggle('active',b.dataset.selectGuild===g));renderMembers();renderGuildPageMembers();renderBoard();renderChat();loadGuildRoster(g)}
