@@ -7,7 +7,9 @@ const root = path.dirname(fileURLToPath(import.meta.url));
 const port = Number(process.env.PORT || 3000);
 const guildNames = { fish: 'Tasty Fish', cod: 'Tasty Cod' };
 const cache = new Map();
+const nameCache = new Map();
 const cacheDurationMs = 5 * 60 * 1000;
+const nameCacheDurationMs = 24 * 60 * 60 * 1000;
 const mimeTypes = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -25,6 +27,35 @@ function sendJson(res, status, data) {
     'X-Content-Type-Options': 'nosniff'
   });
   res.end(JSON.stringify(data));
+}
+
+async function resolveMemberName(member) {
+  if (member.name && member.name !== member.uuid) return member.name;
+  const uuid = String(member.uuid || '').replace(/-/g, '');
+  if (!/^[a-f\d]{32}$/i.test(uuid)) return member.name || member.uuid || 'Unknown player';
+  const cached = nameCache.get(uuid);
+  if (cached && Date.now() - cached.savedAt < nameCacheDurationMs) return cached.name;
+  try {
+    const response = await fetch(`https://sessionserver.mojang.com/session/minecraft/profile/${uuid}`, { signal: AbortSignal.timeout(6000) });
+    if (!response.ok) return member.name || member.uuid;
+    const profile = await response.json();
+    if (profile.name) {
+      nameCache.set(uuid, { name: profile.name, savedAt: Date.now() });
+      return profile.name;
+    }
+  } catch { /* use the name or UUID returned by Hypixel when Mojang lookup is unavailable */ }
+  return member.name || member.uuid;
+}
+
+async function resolveNames(members) {
+  let next = 0;
+  const workers = Array.from({ length: Math.min(8, members.length) }, async () => {
+    while (next < members.length) {
+      const index = next++;
+      members[index].name = await resolveMemberName(members[index]);
+    }
+  });
+  await Promise.all(workers);
 }
 
 async function getGuild(slug) {
@@ -62,6 +93,7 @@ async function getGuild(slug) {
     uuid: member.uuid,
     joined: member.joined || null
   })) : [];
+  await resolveNames(members);
   const data = {
     guild: result.guild.name || guildNames[slug],
     memberCount: members.length,
