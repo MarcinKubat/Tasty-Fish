@@ -42,7 +42,7 @@ function renderGuildPageMembers(){
   const members=data.members.filter(m=>m[0].toLowerCase().includes(query));
   $('#guild-page-title').textContent=`${data.name} members`;
   $('#guild-online-count').textContent=data.online;
-  $('#guild-member-list').innerHTML=members.map(m=>`<div class="member-row"><div class="avatar ${m[3]}">${initials(m[0])}</div><div><div class="member-name">${m[0]}</div><div class="member-rank">${m[1]}</div></div><span class="member-status ${m[2]==='online'?'online':''}">${m[2]==='online'?'● ONLINE':'◌ AWAY'}</span></div>`).join('')||'<div class="member-row">No members found.</div>';
+  $('#guild-member-list').innerHTML=members.slice(0,4).map(m=>`<div class="member-row"><div class="avatar ${m[3]}">${initials(m[0])}</div><div><div class="member-name">${m[0]}</div><div class="member-rank">${m[1]}</div></div><span class="member-status ${m[2]==='online'?'online':''}">${m[2]==='online'?'● ONLINE':'◌ AWAY'}</span></div>`).join('')||'<div class="member-row">No members found.</div>';
 }
 function renderBoard(){
   const rows=guildData[currentGuild].boards[board];
@@ -65,7 +65,7 @@ const pageSections={home:['.hero','.guild-section','.community-section','.chat-s
 function showPage(page){
   if(!pageSections[page]) page='home';
   const home=page==='home';
-  document.querySelectorAll('main>section').forEach(section=>{section.classList.add('page-view');section.classList.toggle('is-current',pageSections[page].includes('.'+section.classList[0]));});
+  document.querySelectorAll('main>section').forEach(section=>{section.classList.add('page-view');section.classList.toggle('is-current',pageSections[page].some(selector=>section.matches(selector)));});
   const community=document.querySelector('.community-section');
   community.classList.toggle('guild-roster-only',page==='guilds');
   community.classList.toggle('leaderboard-only',page==='leaderboards');
